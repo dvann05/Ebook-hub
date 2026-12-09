@@ -3,11 +3,31 @@
 -- Aman dijalankan ulang (idempotent) di Supabase Dashboard -> SQL Editor
 -- ============================================================================
 
+-- ============================================================================
+-- 0. Helper Function: Cek apakah user saat ini adalah Admin
+-- ============================================================================
+alter table if exists public.profiles add column if not exists role text not null default 'user';
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+    select exists (
+        select 1 from public.profiles
+        where id = auth.uid() and role = 'admin'
+    );
+$$;
+
 -- 1. Tabel Profil Pengguna & Verifikasi Penjual (Tanpa KTP)
 create table if not exists public.profiles (
     id uuid primary key references auth.users(id) on delete cascade,
     name text not null default '',
     email text not null default '',
+    role text not null default 'user'
+        check (role in ('user', 'admin')),
     seller_status text not null default 'unverified'
         check (seller_status in ('unverified', 'pending', 'verified', 'rejected')),
     store_name text,
@@ -22,6 +42,11 @@ create table if not exists public.profiles (
     created_at timestamptz not null default now()
 );
 
+alter table public.profiles add column if not exists role text not null default 'user';
+alter table public.profiles drop constraint if exists profiles_role_chk;
+alter table public.profiles add constraint profiles_role_chk
+    check (role in ('user', 'admin'));
+
 alter table public.profiles drop constraint if exists profiles_portfolio_url_chk;
 alter table public.profiles add constraint profiles_portfolio_url_chk
     check (portfolio is null or portfolio = '' or portfolio ~* '^https?://');
@@ -31,13 +56,14 @@ alter table public.profiles enable row level security;
 drop policy if exists "Users can view own profile" on public.profiles;
 create policy "Users can view own profile"
     on public.profiles for select
-    using (auth.uid() = id);
+    using (auth.uid() = id or public.is_admin());
 
 drop policy if exists "Users can insert own profile" on public.profiles;
 create policy "Users can insert own profile"
     on public.profiles for insert
     with check (
         auth.uid() = id
+        and role = 'user'
         and seller_status in ('unverified', 'pending')
         and verified_at is null
     );
@@ -45,12 +71,13 @@ create policy "Users can insert own profile"
 drop policy if exists "Users can update own profile" on public.profiles;
 create policy "Users can update own profile"
     on public.profiles for update
-    using (auth.uid() = id)
-    with check (auth.uid() = id);
+    using (auth.uid() = id or public.is_admin())
+    with check (auth.uid() = id or public.is_admin());
 
 -- Trigger Anti Privilege-Escalation:
--- User biasa (authenticated) TIDAK BISA mengubah seller_status menjadi 'verified' sendiri!
--- Hanya Admin (Supabase Table Editor / SQL Editor / service_role) yang bisa menyetujui 'verified'.
+-- User biasa (authenticated) TIDAK BISA mengubah seller_status menjadi 'verified' atau mengubah role sendiri!
+-- Admin (role = 'admin') boleh menyetujui/menolak seller_status lewat Dashboard Admin.
+-- Perubahan role menjadi 'admin' HANYA bisa dilakukan lewat Supabase SQL Editor / service_role.
 create or replace function public.protect_profile_verification()
 returns trigger
 language plpgsql
@@ -59,13 +86,18 @@ set search_path = public
 as $$
 begin
     if current_setting('request.jwt.claim.role', true) = 'authenticated' then
-        if new.seller_status is distinct from old.seller_status then
-            if new.seller_status not in ('unverified', 'pending') then
-                raise exception 'Hanya admin yang berwenang menyetujui status penjual terverifikasi.';
-            end if;
+        if new.role is distinct from old.role then
+            raise exception 'Perubahan role hanya diizinkan melalui Supabase SQL Editor.';
         end if;
-        if new.verified_at is distinct from old.verified_at then
-            new.verified_at := old.verified_at;
+        if not public.is_admin() then
+            if new.seller_status is distinct from old.seller_status then
+                if new.seller_status not in ('unverified', 'pending') then
+                    raise exception 'Hanya admin yang berwenang menyetujui status penjual terverifikasi.';
+                end if;
+            end if;
+            if new.verified_at is distinct from old.verified_at then
+                new.verified_at := old.verified_at;
+            end if;
         end if;
     end if;
     return new;
@@ -134,12 +166,18 @@ create table if not exists public.products (
     image text not null,
     images jsonb not null default '[]'::jsonb,
     drive text,
+    preview_url text,
     description text not null,
     published date not null default current_date,
     created_at timestamptz not null default now()
 );
 
 alter table public.products add column if not exists images jsonb not null default '[]'::jsonb;
+alter table public.products add column if not exists preview_url text;
+
+alter table public.products drop constraint if exists products_preview_url_chk;
+alter table public.products add constraint products_preview_url_chk
+    check (preview_url is null or preview_url = '' or preview_url ~* '^https?://');
 
 -- Kolom drive pada tabel products tidak lagi menyimpan tautan rahasia (dipindahkan ke public.product_files)
 alter table public.products alter column drive drop not null;
@@ -221,35 +259,87 @@ create policy "Sellers can update own products"
 drop policy if exists "Sellers can delete own products" on public.products;
 create policy "Sellers can delete own products"
     on public.products for delete
-    using (auth.uid() = seller_id);
+    using (auth.uid() = seller_id or public.is_admin());
 
--- 3. Tabel Pesanan / Pembelian
+-- 3. Tabel Pesanan / Pembelian (Siap Midtrans Snap & Webhook)
 create table if not exists public.orders (
     id text primary key,
     user_id uuid not null references auth.users(id) on delete cascade,
     user_email text not null,
     user_name text not null,
     payment_method text not null,
-    total integer not null check (total >= 5000),
+    status text not null default 'pending'
+        check (status in ('pending', 'paid', 'expired', 'failed')),
+    subtotal integer not null default 0,
+    discount_amount integer not null default 0,
+    service_fee integer not null default 0,
+    coupon_code text,
+    total integer not null check (total >= 0),
+    snap_token text,
+    midtrans_order_id text,
+    paid_at timestamptz,
     items jsonb not null default '[]'::jsonb,
     created_at timestamptz not null default now()
 );
 
+-- Migrasi kolom baru pada tabel orders yang sudah ada (order lama dianggap 'paid')
+alter table public.orders add column if not exists status text not null default 'paid';
+alter table public.orders alter column status set default 'pending';
+alter table public.orders drop constraint if exists orders_status_chk;
+alter table public.orders add constraint orders_status_chk
+    check (status in ('pending', 'paid', 'expired', 'failed'));
+
+alter table public.orders add column if not exists subtotal integer not null default 0;
+alter table public.orders add column if not exists discount_amount integer not null default 0;
+alter table public.orders add column if not exists service_fee integer not null default 0;
+alter table public.orders add column if not exists coupon_code text;
+alter table public.orders add column if not exists snap_token text;
+alter table public.orders add column if not exists midtrans_order_id text;
+alter table public.orders add column if not exists paid_at timestamptz;
+alter table public.orders drop constraint if exists orders_total_check;
+alter table public.orders add constraint orders_total_check check (total >= 0);
+
 alter table public.orders drop constraint if exists orders_items_chk;
 alter table public.orders add constraint orders_items_chk
     check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) >= 1 and jsonb_array_length(items) <= 50);
+
+-- Trigger Anti-Bypass Pembayaran:
+-- User biasa (authenticated) TIDAK BOLEH langsung membuat atau mengubah order menjadi 'paid'!
+-- Status 'paid' hanya boleh ditetapkan oleh Midtrans Webhook (service_role) atau Admin.
+create or replace function public.protect_order_status()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+    if current_setting('request.jwt.claim.role', true) = 'authenticated' and not public.is_admin() then
+        if tg_op = 'INSERT' and new.status <> 'pending' then
+            raise exception 'Status pembayaran hanya dapat diverifikasi oleh server Midtrans.';
+        elsif tg_op = 'UPDATE' and new.status is distinct from old.status then
+            raise exception 'Anda tidak berwenang mengubah status pembayaran pesanan.';
+        end if;
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists trg_protect_order_status on public.orders;
+create trigger trg_protect_order_status
+    before insert or update on public.orders
+    for each row execute function public.protect_order_status();
 
 alter table public.orders enable row level security;
 
 drop policy if exists "Users can view own orders" on public.orders;
 create policy "Users can view own orders"
     on public.orders for select
-    using (auth.uid() = user_id);
+    using (auth.uid() = user_id or public.is_admin());
 
 drop policy if exists "Users can create own orders" on public.orders;
 create policy "Users can create own orders"
     on public.orders for insert
-    with check (auth.uid() = user_id);
+    with check (auth.uid() = user_id and status = 'pending');
 
 -- 3B. Tabel Tautan File Produk Privat (Anti Bocor Sebelum Bayar — Terlindungi RLS)
 -- Hanya pemilik produk (penjual) dan pembeli yang sudah memiliki pesanan (orders) yang dapat membaca file_url.
@@ -287,10 +377,12 @@ create policy "Seller or buyer can view product file"
     on public.product_files for select
     using (
         auth.uid() = seller_id
+        or public.is_admin()
         or exists (
             select 1
             from public.orders o
             where o.user_id = auth.uid()
+              and o.status = 'paid'
               and exists (
                   select 1
                   from jsonb_array_elements(o.items) elem
@@ -391,6 +483,7 @@ create policy "Verified buyers can insert product reviews"
             select 1
             from public.orders o
             where o.user_id = auth.uid()
+              and o.status = 'paid'
               and exists (
                   select 1
                   from jsonb_array_elements(o.items) elem
@@ -474,3 +567,329 @@ create policy "Users can delete own product covers"
         bucket_id = 'product-covers'
         and (storage.foldername(name))[1] = auth.uid()::text
     );
+
+
+-- ============================================================================
+-- 6. Tabel Wishlist / Simpan Produk
+-- ============================================================================
+create table if not exists public.wishlists (
+    user_id uuid not null references auth.users(id) on delete cascade,
+    product_id uuid not null references public.products(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    primary key (user_id, product_id)
+);
+
+create index if not exists idx_wishlists_user_id on public.wishlists(user_id);
+
+alter table public.wishlists enable row level security;
+
+drop policy if exists "Users can view own wishlists" on public.wishlists;
+create policy "Users can view own wishlists"
+    on public.wishlists for select
+    using (auth.uid() = user_id);
+
+drop policy if exists "Users can insert own wishlists" on public.wishlists;
+create policy "Users can insert own wishlists"
+    on public.wishlists for insert
+    with check (auth.uid() = user_id);
+
+drop policy if exists "Users can delete own wishlists" on public.wishlists;
+create policy "Users can delete own wishlists"
+    on public.wishlists for delete
+    using (auth.uid() = user_id);
+
+-- ============================================================================
+-- 7. Tabel Kode Promo / Kupon Diskon & RPC Validasi
+-- ============================================================================
+create table if not exists public.coupons (
+    id uuid primary key default gen_random_uuid(),
+    code text not null unique,
+    discount_type text not null check (discount_type in ('percent', 'fixed')),
+    discount_value integer not null check (discount_value > 0),
+    min_purchase integer not null default 0 check (min_purchase >= 0),
+    max_discount integer not null default 0 check (max_discount >= 0),
+    usage_limit integer not null default 0 check (usage_limit >= 0),
+    used_count integer not null default 0 check (used_count >= 0),
+    expires_at timestamptz,
+    is_active boolean not null default true,
+    created_at timestamptz not null default now()
+);
+
+alter table public.coupons enable row level security;
+
+drop policy if exists "Admins can manage coupons" on public.coupons;
+create policy "Admins can manage coupons"
+    on public.coupons for all
+    using (public.is_admin())
+    with check (public.is_admin());
+
+-- RPC Validasi Kupon (aman dipanggil pembeli tanpa membuka daftar seluruh kupon)
+create or replace function public.validate_coupon(p_code text, p_subtotal integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_coupon public.coupons%rowtype;
+    v_clean_code text;
+    v_discount integer := 0;
+begin
+    v_clean_code := upper(trim(coalesce(p_code, '')));
+    if v_clean_code = '' then
+        return jsonb_build_object('valid', false, 'message', 'Masukkan kode promo terlebih dahulu.');
+    end if;
+
+    select * into v_coupon
+    from public.coupons
+    where upper(code) = v_clean_code
+    limit 1;
+
+    if not found or not v_coupon.is_active then
+        return jsonb_build_object('valid', false, 'message', 'Kode promo tidak ditemukan atau sudah tidak aktif.');
+    end if;
+
+    if v_coupon.expires_at is not null and v_coupon.expires_at < now() then
+        return jsonb_build_object('valid', false, 'message', 'Kode promo sudah kadaluarsa.');
+    end if;
+
+    if v_coupon.usage_limit > 0 and v_coupon.used_count >= v_coupon.usage_limit then
+        return jsonb_build_object('valid', false, 'message', 'Kuota penggunaan kode promo sudah habis.');
+    end if;
+
+    if p_subtotal < v_coupon.min_purchase then
+        return jsonb_build_object(
+            'valid', false,
+            'message', 'Minimal belanja untuk kode promo ini adalah Rp ' || to_char(v_coupon.min_purchase, 'FM999,999,999')
+        );
+    end if;
+
+    if v_coupon.discount_type = 'percent' then
+        v_discount := floor((p_subtotal::numeric * least(100, v_coupon.discount_value)) / 100);
+        if v_coupon.max_discount > 0 then
+            v_discount := least(v_discount, v_coupon.max_discount);
+        end if;
+    else
+        v_discount := least(p_subtotal, v_coupon.discount_value);
+    end if;
+
+    return jsonb_build_object(
+        'valid', true,
+        'code', v_coupon.code,
+        'discount_type', v_coupon.discount_type,
+        'discount_value', v_coupon.discount_value,
+        'discount_amount', greatest(0, v_discount),
+        'final_subtotal', greatest(0, p_subtotal - v_discount),
+        'message', 'Kode promo berhasil diterapkan!'
+    );
+end;
+$$;
+
+revoke all on function public.validate_coupon(text, integer) from public;
+grant execute on function public.validate_coupon(text, integer) to anon, authenticated;
+
+-- ============================================================================
+-- 8. Tabel Penarikan Dana Penjual (Payouts) & RPC Saldo Penjual
+-- ============================================================================
+create table if not exists public.payout_requests (
+    id uuid primary key default gen_random_uuid(),
+    seller_id uuid not null references auth.users(id) on delete cascade,
+    seller_name text not null default '',
+    amount integer not null check (amount >= 50000),
+    bank_name text not null,
+    bank_account text not null,
+    bank_holder text not null,
+    status text not null default 'pending'
+        check (status in ('pending', 'paid', 'rejected')),
+    admin_note text,
+    created_at timestamptz not null default now(),
+    processed_at timestamptz
+);
+
+create index if not exists idx_payout_requests_seller_id on public.payout_requests(seller_id);
+
+alter table public.payout_requests enable row level security;
+
+drop policy if exists "Sellers can view own payouts" on public.payout_requests;
+create policy "Sellers can view own payouts"
+    on public.payout_requests for select
+    using (auth.uid() = seller_id or public.is_admin());
+
+drop policy if exists "Admins can update payouts" on public.payout_requests;
+create policy "Admins can update payouts"
+    on public.payout_requests for update
+    using (public.is_admin())
+    with check (public.is_admin());
+
+-- RPC Hitung Saldo Penjual (berdasarkan pesanan status = 'paid', potongan platform 5%)
+create or replace function public.get_seller_balance()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_uid uuid := auth.uid();
+    v_gross bigint := 0;
+    v_fee_percent integer := 5;
+    v_platform_fee bigint := 0;
+    v_net bigint := 0;
+    v_paid_out bigint := 0;
+    v_pending bigint := 0;
+    v_available bigint := 0;
+    v_paid_orders integer := 0;
+begin
+    if v_uid is null then
+        raise exception 'Unauthorized';
+    end if;
+
+    select
+        coalesce(sum(greatest(0, coalesce((elem->>'price')::bigint, 0))), 0),
+        count(*)
+    into v_gross, v_paid_orders
+    from public.orders o
+    cross join lateral jsonb_array_elements(o.items) elem
+    join public.products p on p.id::text = elem->>'id'
+    where o.status = 'paid'
+      and p.seller_id = v_uid;
+
+    v_platform_fee := round((v_gross::numeric * v_fee_percent) / 100);
+    v_net := greatest(0, v_gross - v_platform_fee);
+
+    select
+        coalesce(sum(case when status = 'paid' then amount else 0 end), 0),
+        coalesce(sum(case when status = 'pending' then amount else 0 end), 0)
+    into v_paid_out, v_pending
+    from public.payout_requests
+    where seller_id = v_uid;
+
+    v_available := greatest(0, v_net - v_paid_out - v_pending);
+
+    return jsonb_build_object(
+        'gross_sales', v_gross,
+        'platform_fee_percent', v_fee_percent,
+        'platform_fee', v_platform_fee,
+        'net_earnings', v_net,
+        'total_paid_out', v_paid_out,
+        'pending_payout', v_pending,
+        'available_balance', v_available,
+        'paid_items_count', v_paid_orders
+    );
+end;
+$$;
+
+revoke all on function public.get_seller_balance() from public;
+grant execute on function public.get_seller_balance() to authenticated;
+
+-- RPC Ajukan Penarikan Dana (Validasi Atomik Saldo & Rekening)
+create or replace function public.request_seller_payout(p_amount integer)
+returns public.payout_requests
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_uid uuid := auth.uid();
+    v_profile public.profiles%rowtype;
+    v_balance jsonb;
+    v_available bigint;
+    v_req public.payout_requests%rowtype;
+begin
+    if v_uid is null then
+        raise exception 'Unauthorized';
+    end if;
+
+    if p_amount is null or p_amount < 50000 then
+        raise exception 'Minimal penarikan dana adalah Rp 50.000.';
+    end if;
+
+    select * into v_profile from public.profiles where id = v_uid;
+    if not found or v_profile.seller_status <> 'verified' then
+        raise exception 'Hanya penjual terverifikasi yang dapat mengajukan penarikan dana.';
+    end if;
+
+    if coalesce(trim(v_profile.bank_name), '') = ''
+        or coalesce(trim(v_profile.bank_account), '') = ''
+        or coalesce(trim(v_profile.bank_holder), '') = '' then
+        raise exception 'Lengkapi informasi rekening bank di profil toko Anda terlebih dahulu.';
+    end if;
+
+    v_balance := public.get_seller_balance();
+    v_available := coalesce((v_balance->>'available_balance')::bigint, 0);
+
+    if p_amount > v_available then
+        raise exception 'Saldo tersedia tidak mencukupi (tersedia: Rp %).', to_char(v_available, 'FM999,999,999');
+    end if;
+
+    insert into public.payout_requests (
+        seller_id,
+        seller_name,
+        amount,
+        bank_name,
+        bank_account,
+        bank_holder,
+        status
+    ) values (
+        v_uid,
+        coalesce(nullif(trim(v_profile.store_name), ''), v_profile.name, v_profile.email),
+        p_amount,
+        v_profile.bank_name,
+        v_profile.bank_account,
+        v_profile.bank_holder,
+        'pending'
+    )
+    returning * into v_req;
+
+    return v_req;
+end;
+$$;
+
+revoke all on function public.request_seller_payout(integer) from public;
+grant execute on function public.request_seller_payout(integer) to authenticated;
+
+-- ============================================================================
+-- 9. RPC Profil Toko Publik Penjual (Hanya kolom aman, tanpa rekening/email/WA)
+-- ============================================================================
+create or replace function public.get_public_seller_profile(p_seller_id uuid)
+returns jsonb
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+declare
+    v_profile record;
+begin
+    select
+        id,
+        name,
+        store_name,
+        store_category,
+        portfolio,
+        seller_status,
+        verified_at,
+        created_at
+    into v_profile
+    from public.profiles
+    where id = p_seller_id
+    limit 1;
+
+    if not found then
+        return null;
+    end if;
+
+    return jsonb_build_object(
+        'id', v_profile.id,
+        'name', v_profile.name,
+        'store_name', coalesce(nullif(trim(v_profile.store_name), ''), v_profile.name),
+        'store_category', coalesce(v_profile.store_category, 'Semua Kategori'),
+        'portfolio', coalesce(v_profile.portfolio, ''),
+        'seller_status', v_profile.seller_status,
+        'verified_at', v_profile.verified_at,
+        'created_at', v_profile.created_at
+    );
+end;
+$$;
+
+revoke all on function public.get_public_seller_profile(uuid) from public;
+grant execute on function public.get_public_seller_profile(uuid) to anon, authenticated;

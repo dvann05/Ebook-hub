@@ -3441,3 +3441,111 @@ textarea.form-control {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* ==========================================================================
+   Wishlist, Coupons, Public Store, Seller Payout & Admin Panel
+   ========================================================================== */
+.wishlist-fab {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--ink-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 2;
+    transition: transform 0.15s ease, color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.wishlist-fab:hover {
+    transform: scale(1.06);
+    color: #c62828;
+    border-color: #f3c4c4;
+}
+
+.wishlist-fab.active {
+    color: #c62828;
+    background: #fff5f5;
+    border-color: #f3c4c4;
+}
+
+.wishlist-btn-active {
+    color: #c62828 !important;
+    border-color: #f3c4c4 !important;
+    background: #fff5f5 !important;
+}
+
+.seller-chip-link {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.seller-chip-link:hover {
+    color: var(--brand);
+    text-decoration: underline;
+}
+
+.coupon-input-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+}
+
+.coupon-input-row .form-control {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 11px;
+    font-size: 0.85rem;
+}
+
+.coupon-status-text {
+    font-size: 0.78rem;
+    margin-top: 5px;
+    min-height: 1em;
+}
+
+.coupon-status-text.ok {
+    color: var(--brand);
+    font-weight: 600;
+}
+
+.coupon-status-text.err {
+    color: #c62828;
+}
+
+.payout-request-bar {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    padding: 14px 16px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+}
+
+.admin-coupon-form {
+    padding: 16px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+}
+
+.admin-sql-snippet {
+    background: #1a1917;
+    color: #f5f2eb;
+    padding: 12px 14px;
+    border-radius: var(--r-sm);
+    font-size: 0.82rem;
+    overflow-x: auto;
+    text-align: left;
+    user-select: all;
+}

@@ -209,6 +209,8 @@
         const driveInput = document.getElementById("sellDrive");
         driveInput.value = "";
         driveInput.placeholder = "Memuat tautan file aman...";
+        const previewInput = document.getElementById("sellPreviewUrl");
+        if (previewInput) previewInput.value = prod.previewUrl || "";
         document.getElementById("sellDesc").value = prod.description || "";
         document.getElementById("sellFormError").textContent = "";
         document.getElementById("sellModalTitle").textContent = "Edit Produk Digital";
@@ -627,6 +629,7 @@
                             Tambah Produk
                         </button>
                         <button type="button" class="btn btn-secondary" id="spEditStoreBtn">Edit Profil Toko</button>
+                        <a href="store.html?seller=${encodeURIComponent(user.id)}" class="btn btn-ghost">Toko Publik &#8599;</a>
                         ${!isVerified ? `
                             <button type="button" class="btn btn-ghost" id="spVerifyStatusBtn">
                                 ${isPending ? "Cek Status Verifikasi" : "Verifikasi Penjual"}
@@ -668,6 +671,22 @@
                     <button type="button" class="btn btn-primary btn-sm" id="spBannerVerifyBtn">
                         ${isPending ? "Lihat Status Verifikasi" : "Ajukan Verifikasi Sekarang"}
                     </button>
+                </section>
+            ` : ""}
+
+            ${isVerified ? `
+                <!-- Saldo Penjual & Penarikan Dana (Payout) -->
+                <section class="seller-products-panel" id="sellerPayoutPanel" style="margin-bottom:22px;">
+                    <div class="seller-products-header" style="margin-bottom:14px;">
+                        <div>
+                            <span class="section-kicker">Keuangan Toko</span>
+                            <h2>Saldo &amp; Penarikan Dana</h2>
+                        </div>
+                        <span class="seller-count-pill">Potongan Platform 5%</span>
+                    </div>
+                    <div id="sellerPayoutBody">
+                        <p style="font-size:0.86rem;color:var(--muted);">Memuat ringkasan saldo penjual...</p>
+                    </div>
                 </section>
             ` : ""}
 
@@ -772,6 +791,133 @@
         });
 
         renderSellerProductsSection(myProducts, isVerified);
+        if (isVerified) {
+            loadSellerPayoutSection(user, ver);
+        }
+    }
+
+    async function loadSellerPayoutSection(user, ver) {
+        const body = document.getElementById("sellerPayoutBody");
+        if (!body || !window.sb) return;
+
+        try {
+            const [balRes, reqRes] = await Promise.all([
+                window.sb.rpc("get_seller_balance"),
+                window.sb
+                    .from("payout_requests")
+                    .select("*")
+                    .eq("seller_id", user.id)
+                    .order("created_at", { ascending: false })
+                    .limit(10)
+            ]);
+
+            if (balRes.error) {
+                body.innerHTML = `<p style="font-size:0.85rem;color:var(--muted);">Fitur saldo penjual akan aktif setelah menjalankan <code>supabase/schema.sql</code> terbaru di Supabase SQL Editor.</p>`;
+                return;
+            }
+
+            const bal = balRes.data || {};
+            const payouts = reqRes.data || [];
+            const available = Number(bal.available_balance || 0);
+            const hasBank = Boolean(ver.bankName && ver.bankAccount && ver.bankHolder);
+
+            body.innerHTML = `
+                <div class="seller-kpi-grid" style="margin-top:0;margin-bottom:18px;">
+                    <div class="seller-kpi-card">
+                        <span>Penjualan Lunas (Gross)</span>
+                        <strong>${fmt(bal.gross_sales || 0)}</strong>
+                    </div>
+                    <div class="seller-kpi-card">
+                        <span>Pendapatan Bersih (95%)</span>
+                        <strong>${fmt(bal.net_earnings || 0)}</strong>
+                    </div>
+                    <div class="seller-kpi-card">
+                        <span>Sedang Diproses / Cair</span>
+                        <strong>${fmt(Number(bal.pending_payout || 0) + Number(bal.total_paid_out || 0))}</strong>
+                    </div>
+                    <div class="seller-kpi-card" style="border-color:var(--brand);background:var(--brand-soft);">
+                        <span>Saldo Siap Cair</span>
+                        <strong style="color:var(--brand);">${fmt(available)}</strong>
+                    </div>
+                </div>
+
+                <form id="sellerPayoutForm" class="payout-request-bar">
+                    <div style="flex:1;min-width:200px;">
+                        <label for="payoutAmountInput" style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">Nominal Penarikan (Min. Rp 50.000)</label>
+                        <input type="number" id="payoutAmountInput" class="form-control" min="50000" max="${available}" step="1000" placeholder="Contoh: 50000" ${available < 50000 || !hasBank ? "disabled" : ""}>
+                        <span class="form-hint">
+                            ${hasBank
+                                ? `Rekening tujuan: ${esc(ver.bankName)} · ${esc(maskAccount(ver.bankAccount))} (${esc(ver.bankHolder)})`
+                                : `Lengkapi data rekening bank melalui tombol "Edit Profil Toko" terlebih dahulu.`}
+                        </span>
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="payoutSubmitBtn" ${available < 50000 || !hasBank ? "disabled" : ""}>
+                        Ajukan Penarikan
+                    </button>
+                </form>
+                <div class="form-error" id="payoutFormError" style="margin-top:6px;"></div>
+
+                ${payouts.length ? `
+                    <div style="margin-top:16px;">
+                        <strong style="display:block;font-size:0.86rem;margin-bottom:8px;">Riwayat Penarikan Terbaru</strong>
+                        <div style="display:flex;flex-direction:column;gap:8px;">
+                            ${payouts.map(pr => {
+                                const badge = pr.status === "paid"
+                                    ? `<span class="badge-status badge-verified">Sudah Ditransfer</span>`
+                                    : pr.status === "rejected"
+                                        ? `<span class="badge-status badge-unverified">Ditolak</span>`
+                                        : `<span class="badge-status badge-pending">Menunggu Proses Admin</span>`;
+                                return `
+                                <div class="account-list-item" style="padding:10px 14px;">
+                                    <div>
+                                        <strong style="font-size:0.92rem;">${fmt(pr.amount)}</strong>
+                                        <div style="font-size:0.78rem;color:var(--muted);">
+                                            ${esc(pr.bank_name)} · ${esc(maskAccount(pr.bank_account))} · ${esc(formatDateId(pr.created_at))}
+                                            ${pr.admin_note ? ` · Catatan: ${esc(pr.admin_note)}` : ""}
+                                        </div>
+                                    </div>
+                                    ${badge}
+                                </div>
+                                `;
+                            }).join("")}
+                        </div>
+                    </div>
+                ` : ""}
+            `;
+
+            body.querySelector("#sellerPayoutForm")?.addEventListener("submit", async e => {
+                e.preventDefault();
+                const errEl = body.querySelector("#payoutFormError");
+                const amtEl = body.querySelector("#payoutAmountInput");
+                const submitBtn = body.querySelector("#payoutSubmitBtn");
+                errEl.textContent = "";
+
+                const amount = Math.round(Number(amtEl.value || 0));
+                if (amount < 50000) {
+                    errEl.textContent = "Minimal penarikan dana adalah Rp 50.000.";
+                    return;
+                }
+                if (amount > available) {
+                    errEl.textContent = `Saldo siap cair Anda saat ini ${fmt(available)}.`;
+                    return;
+                }
+
+                submitBtn.disabled = true;
+                submitBtn.textContent = "Mengirim...";
+                const { error } = await window.sb.rpc("request_seller_payout", { p_amount: amount });
+                if (error) {
+                    errEl.textContent = error.message;
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = "Ajukan Penarikan";
+                    return;
+                }
+
+                window.EbookHubAuth?.showToast("Permintaan penarikan dana berhasil dikirim ke admin!", "success");
+                loadSellerPayoutSection(user, ver);
+            });
+        } catch (err) {
+            body.innerHTML = `<p style="font-size:0.85rem;color:var(--muted);">Gagal memuat saldo: ${esc(err.message)}</p>`;
+        }
     }
 
     window.openSellModal = openSellModal;
@@ -861,6 +1007,7 @@
             const price = Number(document.getElementById("sellPrice").value);
             const originalPrice = Number(document.getElementById("sellOriginalPrice").value) || 0;
             const drive = document.getElementById("sellDrive").value.trim();
+            const previewUrl = (document.getElementById("sellPreviewUrl")?.value || "").trim();
             const description = document.getElementById("sellDesc").value.trim();
             const errEl = document.getElementById("sellFormError");
             const submitBtn = document.getElementById("sellSubmitBtn");
@@ -876,6 +1023,10 @@
             }
             if (!/^https?:\/\/.+/i.test(drive)) {
                 errEl.textContent = "Tautan file harus diawali https:// atau http://.";
+                return;
+            }
+            if (previewUrl && !/^https?:\/\/.+/i.test(previewUrl)) {
+                errEl.textContent = "Tautan preview harus diawali https:// atau http://.";
                 return;
             }
             if (sellPhotoList.length < MIN_PRODUCT_PHOTOS) {
@@ -906,6 +1057,7 @@
                         seller: storeName,
                         seller_verified: true,
                         drive,
+                        preview_url: previewUrl || null,
                         description
                     }, sellPhotoList, user.id);
 
@@ -930,6 +1082,7 @@
                         rating: 5.0,
                         sales: 0,
                         drive,
+                        preview_url: previewUrl || null,
                         description
                     }, sellPhotoList);
 

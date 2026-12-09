@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://www.googletagmanager.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; frame-src 'self' https://accounts.google.com; img-src 'self' data: blob: https://ktjzruzychqraqttcsbv.supabase.co https://*.googleusercontent.com; connect-src 'self' https://ktjzruzychqraqttcsbv.supabase.co wss://ktjzruzychqraqttcsbv.supabase.co https://cdn.jsdelivr.net https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+
+    <title>Dashboard Admin | EbookHub</title>
+    <meta name="robots" content="noindex,nofollow">
+    <meta name="theme-color" content="#faf8f5">
+    <link rel="icon" type="image/svg+xml" href="assets/images/logo/logo.svg">
+    <link rel="icon" href="favicon.ico?v=2" sizes="any">
+    <link rel="stylesheet" href="assets/css/style.css?v=11">
+</head>
+<body>
+
+    <header class="navbar" id="navbar">
+        <div class="container navbar-inner">
+            <a href="index.html" class="brand">
+                <img src="assets/images/logo/logo.svg" alt="Logo EbookHub">
+                <span>EbookHub Admin</span>
+            </a>
+
+            <nav class="nav-links" aria-label="Navigasi Admin">
+                <a href="index.html#katalog">Katalog</a>
+                <a href="seller.html">Profil Penjual</a>
+                <a href="admin.html" class="active">Dashboard Admin</a>
+            </nav>
+
+            <div class="nav-actions">
+                <div class="auth-buttons" id="authNavArea"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="seller-page-main">
+        <div class="container">
+            <div id="adminRoot">
+                <div class="seller-loading-card">
+                    <p>Memeriksa hak akses admin...</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-bottom" style="border-top:none;padding-top:0;">
+                <span>&copy; 2026 EbookHub Admin Panel.</span>
+                <a href="index.html">Kembali ke Beranda</a>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-client.js?v=5"></script>
+    <script src="assets/js/data.js?v=10"></script>
+    <script src="assets/js/auth.js?v=9"></script>
+    <script src="assets/js/admin.js?v=1"></script>
+</body>
+</html>

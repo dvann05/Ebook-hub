@@ -28,12 +28,13 @@ function mapDbProduct(row) {
         image: row.image,
         images: Array.isArray(row.images) && row.images.length ? row.images : (row.image ? [row.image] : []),
         drive: null,
+        previewUrl: row.preview_url || "",
         published: row.published || (row.created_at || "").slice(0, 10),
         description: row.description
     };
 }
 
-const PUBLIC_PRODUCT_COLUMNS = "id, slug, title, short_title, category, type, format, price, original_price, seller_id, seller, seller_email, seller_verified, pages, size, rating, sales, image, images, description, published, created_at";
+const PUBLIC_PRODUCT_COLUMNS = "id, slug, title, short_title, category, type, format, price, original_price, seller_id, seller, seller_email, seller_verified, pages, size, rating, sales, image, images, preview_url, description, published, created_at";
 
 async function fetchProductsFromSupabase() {
     if (!window.sb) return PRODUCTS_CACHE;
@@ -42,10 +43,10 @@ async function fetchProductsFromSupabase() {
         .select(PUBLIC_PRODUCT_COLUMNS)
         .order("created_at", { ascending: false });
 
-    if (error && /column .*images.* does not exist/i.test(error.message)) {
+    if (error && /column .*(images|preview_url).* does not exist/i.test(error.message)) {
         const retry = await window.sb
             .from("products")
-            .select(PUBLIC_PRODUCT_COLUMNS.replace("images, ", ""))
+            .select(PUBLIC_PRODUCT_COLUMNS.replace("images, ", "").replace("preview_url, ", ""))
             .order("created_at", { ascending: false });
         data = retry.data;
         error = retry.error;
@@ -244,9 +245,9 @@ async function createProductInSupabase(payload, photoItems) {
         .select()
         .single();
 
-    // Fallback jika kolom `images` belum ditambahkan ke tabel products
-    if (error && /column .*images.* does not exist/i.test(error.message)) {
-        const { images, ...rowFallback } = rowWithImages;
+    // Fallback jika kolom `images` atau `preview_url` belum ditambahkan ke tabel products
+    if (error && /column .*(images|preview_url).* does not exist/i.test(error.message)) {
+        const { images, preview_url, ...rowFallback } = rowWithImages;
         const retry = await window.sb
             .from("products")
             .insert(rowFallback)
@@ -306,8 +307,8 @@ async function updateProductInSupabase(productId, payload, photoItems, userId) {
         .select()
         .single();
 
-    if (error && /column .*images.* does not exist/i.test(error.message)) {
-        const { images, ...rowFallback } = rowWithImages;
+    if (error && /column .*(images|preview_url).* does not exist/i.test(error.message)) {
+        const { images, preview_url, ...rowFallback } = rowWithImages;
         const retry = await window.sb
             .from("products")
             .update(rowFallback)
@@ -456,7 +457,36 @@ function calculateMidtransFee(subtotal, paymentMethod) {
     return Math.max(500, Math.ceil((amount * 0.01) / 100) * 100);
 }
 
+/* --------------------------------------------------------------------------
+   Coupons Validation & Public Seller Store Profile (Supabase RPC)
+   -------------------------------------------------------------------------- */
+async function validateCouponInSupabase(code, subtotal) {
+    if (!window.sb) throw new Error("Koneksi Supabase belum tersedia.");
+    const { data, error } = await window.sb.rpc("validate_coupon", {
+        p_code: String(code || "").trim().toUpperCase(),
+        p_subtotal: Math.round(Number(subtotal || 0))
+    });
+    if (error) {
+        throw new Error(error.message);
+    }
+    return data || { valid: false, message: "Gagal memvalidasi kode promo." };
+}
+
+async function fetchPublicSellerProfile(sellerId) {
+    if (!window.sb || !sellerId) return null;
+    const { data, error } = await window.sb.rpc("get_public_seller_profile", {
+        p_seller_id: sellerId
+    });
+    if (error) {
+        console.warn("[EbookHub] Gagal memuat profil toko publik:", error.message);
+        return null;
+    }
+    return data || null;
+}
+
 window.calculateMidtransFee = calculateMidtransFee;
+window.validateCouponInSupabase = validateCouponInSupabase;
+window.fetchPublicSellerProfile = fetchPublicSellerProfile;
 
 window.fetchProductsFromSupabase = fetchProductsFromSupabase;
 window.createProductInSupabase = createProductInSupabase;

@@ -5,6 +5,7 @@
 (function () {
     let currentUserState = null;
     let cachedOrders = [];
+    let cachedWishlistIds = new Set();
 
     /* ----------------------------------------------------------------------
        Crisp Monochrome SVG Icons
@@ -88,6 +89,7 @@
             id: authUser.id,
             name,
             email: authUser.email || profile?.email || "",
+            role: profile?.role || "user",
             provider: authUser.app_metadata?.provider || "email",
             joinedAt: authUser.created_at,
             sellerVerification: {
@@ -158,16 +160,91 @@
             userEmail: row.user_email,
             userName: row.user_name,
             paymentMethod: row.payment_method,
-            total: row.total,
+            status: row.status || "paid",
+            subtotal: Number(row.subtotal || row.total || 0),
+            discountAmount: Number(row.discount_amount || 0),
+            serviceFee: Number(row.service_fee || 0),
+            couponCode: row.coupon_code || "",
+            snapToken: row.snap_token || "",
+            paidAt: row.paid_at || null,
+            total: Number(row.total || 0),
             items: Array.isArray(row.items) ? row.items : []
         }));
         return cachedOrders;
+    }
+
+    async function fetchUserWishlists(userId) {
+        if (!window.sb || !userId) {
+            cachedWishlistIds = new Set();
+            return cachedWishlistIds;
+        }
+        const { data, error } = await window.sb
+            .from("wishlists")
+            .select("product_id")
+            .eq("user_id", userId);
+
+        if (error) {
+            // Abaikan secara halus jika tabel wishlists belum dibuat di Supabase
+            if (!/relation .*wishlists.* does not exist|could not find the table/i.test(error.message)) {
+                console.warn("[EbookHub] Gagal memuat wishlist:", error.message);
+            }
+            return cachedWishlistIds;
+        }
+        cachedWishlistIds = new Set((data || []).map(r => String(r.product_id)));
+        return cachedWishlistIds;
+    }
+
+    function getWishlistIds() {
+        return new Set(cachedWishlistIds);
+    }
+
+    async function toggleWishlist(productId) {
+        const user = getCurrentUser();
+        if (!user) {
+            showToast("Masuk akun terlebih dahulu untuk menyimpan produk ke Wishlist.", "info");
+            openAuthModal("login");
+            return false;
+        }
+        if (!window.sb) {
+            showToast("Koneksi Supabase belum siap.", "error");
+            return false;
+        }
+        const pid = String(productId);
+        const exists = cachedWishlistIds.has(pid);
+
+        if (exists) {
+            const { error } = await window.sb
+                .from("wishlists")
+                .delete()
+                .eq("user_id", user.id)
+                .eq("product_id", pid);
+            if (error) {
+                showToast("Gagal menghapus dari Wishlist: " + error.message, "error");
+                return true;
+            }
+            cachedWishlistIds.delete(pid);
+            showToast("Dihapus dari Wishlist.", "info");
+        } else {
+            const { error } = await window.sb
+                .from("wishlists")
+                .insert({ user_id: user.id, product_id: pid });
+            if (error) {
+                showToast("Gagal menyimpan ke Wishlist: " + error.message, "error");
+                return false;
+            }
+            cachedWishlistIds.add(pid);
+            showToast("Produk disimpan ke Wishlist.", "success");
+        }
+
+        window.dispatchEvent(new CustomEvent("ebookhub:wishlistchange", { detail: getWishlistIds() }));
+        return !exists;
     }
 
     async function hydrateSession(session) {
         if (!session || !session.user) {
             currentUserState = null;
             cachedOrders = [];
+            cachedWishlistIds = new Set();
             renderAuthNav();
             window.dispatchEvent(new CustomEvent("ebookhub:authchange", { detail: null }));
             return null;
@@ -175,7 +252,10 @@
 
         const profile = await fetchOrCreateProfile(session.user);
         currentUserState = mapProfileToUser(session.user, profile);
-        await fetchUserOrders(session.user.id);
+        await Promise.all([
+            fetchUserOrders(session.user.id),
+            fetchUserWishlists(session.user.id)
+        ]);
         renderAuthNav();
         window.dispatchEvent(new CustomEvent("ebookhub:authchange", { detail: currentUserState }));
         return currentUserState;
@@ -189,6 +269,10 @@
 
     function getCurrentUser() {
         return currentUserState;
+    }
+
+    function isAdmin() {
+        return currentUserState?.role === "admin";
     }
 
     function getSellerVerification() {
@@ -233,14 +317,75 @@
         }
     }
 
+    async function createMidtransTransaction({ productIds, paymentMethod, couponCode = "" }) {
+        if (!window.sb || !currentUserState) {
+            throw new Error("Anda harus masuk akun terlebih dahulu.");
+        }
+        const { data, error } = await window.sb.functions.invoke("create-transaction", {
+            body: {
+                product_ids: productIds,
+                payment_method: paymentMethod,
+                coupon_code: couponCode || ""
+            }
+        });
+        if (error) {
+            throw new Error(error.message || "Gagal menghubungi server pembayaran Midtrans.");
+        }
+        if (data?.error) {
+            throw new Error(data.error);
+        }
+        await fetchUserOrders(currentUserState.id);
+        return data;
+    }
+
+    async function resumeMidtransPayment(snapToken) {
+        if (!snapToken) {
+            showToast("Token pembayaran tidak tersedia.", "error");
+            return;
+        }
+        const loaded = typeof window.loadMidtransSnapScript === "function"
+            ? await window.loadMidtransSnapScript()
+            : Boolean(window.snap);
+
+        if (loaded && window.snap && typeof window.snap.pay === "function") {
+            window.snap.pay(snapToken, {
+                onSuccess: async () => {
+                    showToast("Pembayaran berhasil! Memperbarui status pesanan...", "success");
+                    if (currentUserState) await fetchUserOrders(currentUserState.id);
+                    if (typeof window.fetchProductsFromSupabase === "function") await window.fetchProductsFromSupabase();
+                    renderAccountDashboard("orders");
+                },
+                onPending: async () => {
+                    showToast("Menunggu penyelesaian pembayaran Anda.", "info");
+                    if (currentUserState) await fetchUserOrders(currentUserState.id);
+                    renderAccountDashboard("orders");
+                },
+                onError: () => {
+                    showToast("Pembayaran gagal diproses. Silakan coba lagi.", "error");
+                },
+                onClose: () => {
+                    showToast("Jendela pembayaran ditutup. Anda dapat melanjutkannya dari menu Pembelian.", "info");
+                }
+            });
+        } else {
+            const snapUrl = window.EBOOKHUB_MIDTRANS_IS_PRODUCTION
+                ? `https://app.midtrans.com/snap/v2/vtweb/${encodeURIComponent(snapToken)}`
+                : `https://app.sandbox.midtrans.com/snap/v2/vtweb/${encodeURIComponent(snapToken)}`;
+            window.open(snapUrl, "_blank", "noopener,noreferrer");
+        }
+    }
+
     function getOwnedProductIds() {
         const ids = new Set();
-        cachedOrders.forEach(o => (o.items || []).forEach(i => ids.add(String(i.id))));
+        cachedOrders
+            .filter(o => o.status === "paid")
+            .forEach(o => (o.items || []).forEach(i => ids.add(String(i.id))));
         return ids;
     }
 
     function getOwnedProductLink(productId) {
         for (const o of cachedOrders) {
+            if (o.status !== "paid") continue;
             const match = (o.items || []).find(i => String(i.id) === String(productId));
             if (match) return match.drive || "#";
         }
@@ -859,6 +1004,14 @@
 
         const fmt = typeof formatRupiah === "function" ? formatRupiah : (n => "Rp " + n);
         const sellerPageHref = location.pathname.includes("/ebook/") ? "../seller.html" : "seller.html";
+        const adminPageHref = location.pathname.includes("/ebook/") ? "../admin.html" : "admin.html";
+        const wishIds = getWishlistIds();
+        const wishProducts = typeof getAllProducts === "function"
+            ? getAllProducts().filter(p => wishIds.has(String(p.id)))
+            : [];
+        const paidOrdersCount = orders
+            .filter(o => o.status === "paid")
+            .reduce((acc, o) => acc + (o.items?.length || 0), 0);
 
         let contentHtml = "";
 
@@ -869,22 +1022,25 @@
                     <div style="flex:1;min-width:180px;">
                         <h4 style="font-size:1.1rem;margin-bottom:2px;">${escapeHtml(user.name)}</h4>
                         <div style="font-size:0.85rem;color:var(--muted);margin-bottom:6px;">${escapeHtml(user.email)}</div>
-                        ${statusBadgeHtml}
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            ${statusBadgeHtml}
+                            ${user.role === "admin" ? `<span class="badge-status badge-verified">Admin Platform</span>` : ""}
+                        </div>
                     </div>
                 </div>
 
                 <div class="stat-grid-3">
                     <div class="stat-tile">
                         <span>Produk Dibeli</span>
-                        <strong>${orders.reduce((acc, o) => acc + (o.items?.length || 0), 0)}</strong>
+                        <strong>${paidOrdersCount}</strong>
+                    </div>
+                    <div class="stat-tile">
+                        <span>Wishlist</span>
+                        <strong>${wishProducts.length}</strong>
                     </div>
                     <div class="stat-tile">
                         <span>Produk Dijual</span>
                         <strong>${myProducts.length}</strong>
-                    </div>
-                    <div class="stat-tile">
-                        <span>Estimasi Pendapatan</span>
-                        <strong>${fmt(totalRevenue)}</strong>
                     </div>
                 </div>
 
@@ -894,6 +1050,7 @@
                         : `<button type="button" class="btn btn-primary btn-sm" id="accStartVerifyBtn">${ver.status === "pending" ? "Lihat Status Verifikasi" : "Verifikasi Jadi Penjual"}</button>`
                     }
                     <a href="${sellerPageHref}" class="btn btn-secondary btn-sm">Buka Profil Penjual</a>
+                    ${user.role === "admin" ? `<a href="${adminPageHref}" class="btn btn-primary btn-sm">Dashboard Admin</a>` : ""}
                     <button type="button" class="btn btn-danger-soft" id="accLogoutBtn">Keluar dari Akun</button>
                 </div>
             `;
@@ -901,25 +1058,64 @@
             if (!orders.length) {
                 contentHtml = `<p style="color:var(--muted);padding:20px 0;">Belum ada riwayat pembelian. Pilih produk di katalog untuk mulai belajar atau menggunakan template.</p>`;
             } else {
-                contentHtml = orders.map(order => `
+                contentHtml = orders.map(order => {
+                    const st = order.status || "paid";
+                    const stBadge = st === "paid"
+                        ? `<span class="badge-status badge-verified">Lunas · ${escapeHtml(order.paymentMethod)}</span>`
+                        : st === "pending"
+                            ? `<span class="badge-status badge-pending">Menunggu Pembayaran · ${escapeHtml(order.paymentMethod)}</span>`
+                            : st === "expired"
+                                ? `<span class="badge-status badge-unverified">Kadaluarsa</span>`
+                                : `<span class="badge-status badge-unverified">Gagal</span>`;
+
+                    return `
                     <div class="account-list-item" style="flex-direction:column;align-items:stretch;">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                             <strong>Pesanan #${escapeHtml(order.id)}</strong>
-                            <span class="badge-status badge-verified">Lunas · ${escapeHtml(order.paymentMethod)}</span>
+                            ${stBadge}
                         </div>
                         <div style="font-size:0.82rem;color:var(--muted);margin:4px 0 8px;">
                             ${new Date(order.date).toLocaleString("id-ID")} · Total: <strong style="color:var(--ink);">${fmt(order.total)}</strong>
+                            ${order.couponCode ? ` · Kupon <strong>${escapeHtml(order.couponCode)}</strong> (-${fmt(order.discountAmount)})` : ""}
                         </div>
+                        ${st === "pending" && order.snapToken ? `
+                            <div style="margin-bottom:8px;">
+                                <button type="button" class="btn btn-primary btn-sm" data-resume-snap="${escapeHtml(order.snapToken)}">Lanjutkan Pembayaran Midtrans</button>
+                            </div>
+                        ` : ""}
                         <div style="display:flex;flex-direction:column;gap:6px;">
                             ${(order.items || []).map(item => `
                                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);padding:9px 12px;border-radius:var(--r-xs);border:1px solid var(--border);flex-wrap:wrap;">
                                     <span style="font-size:0.86rem;font-weight:600;flex:1;min-width:140px;">${escapeHtml(item.title)}</span>
-                                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                                        <button type="button" class="btn btn-secondary btn-sm" data-open-review-id="${escapeHtml(item.id)}" data-open-review-title="${escapeHtml(item.title)}">&#9733; Beri Ulasan</button>
-                                        <button type="button" class="btn btn-primary btn-sm" data-secure-order-file="${escapeHtml(item.id)}" data-legacy-drive="${escapeHtml(item.drive || "")}">Akses File</button>
-                                    </div>
+                                    ${st === "paid" ? `
+                                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                            <button type="button" class="btn btn-secondary btn-sm" data-open-review-id="${escapeHtml(item.id)}" data-open-review-title="${escapeHtml(item.title)}">&#9733; Beri Ulasan</button>
+                                            <button type="button" class="btn btn-primary btn-sm" data-secure-order-file="${escapeHtml(item.id)}" data-legacy-drive="${escapeHtml(item.drive || "")}">Akses File</button>
+                                        </div>
+                                    ` : `<span style="font-size:0.78rem;color:var(--muted);">Akses terbuka setelah lunas</span>`}
                                 </div>
                             `).join("")}
+                        </div>
+                    </div>
+                `;
+                }).join("");
+            }
+        } else if (tab === "wishlist") {
+            if (!wishProducts.length) {
+                contentHtml = `<p style="color:var(--muted);padding:20px 0;">Wishlist Anda masih kosong. Klik ikon hati pada kartu produk untuk menyimpan produk incaran.</p>`;
+            } else {
+                contentHtml = wishProducts.map(p => `
+                    <div class="account-list-item">
+                        <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+                            <img class="account-prod-thumb" src="${escapeHtml(sanitizeUrl(p.image, true))}" alt="${escapeHtml(p.title)}" loading="lazy">
+                            <div style="min-width:0;">
+                                <strong style="display:block;font-size:0.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.title)}</strong>
+                                <span style="font-size:0.8rem;color:var(--muted);">${escapeHtml(p.category)} · ${fmt(p.price)}</span>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:6px;flex-shrink:0;">
+                            <button type="button" class="btn btn-secondary btn-sm" data-wish-detail="${escapeHtml(p.id)}">Lihat</button>
+                            <button type="button" class="btn btn-danger-soft" data-wish-remove="${escapeHtml(p.id)}">Hapus</button>
                         </div>
                     </div>
                 `).join("");
@@ -1015,6 +1211,7 @@
             <div class="account-tabs">
                 <button type="button" class="account-tab ${tab === "profile" ? "active" : ""}" data-acc-tab="profile">Profil</button>
                 <button type="button" class="account-tab ${tab === "orders" ? "active" : ""}" data-acc-tab="orders">Pembelian (${orders.length})</button>
+                <button type="button" class="account-tab ${tab === "wishlist" ? "active" : ""}" data-acc-tab="wishlist">Wishlist (${wishProducts.length})</button>
                 <button type="button" class="account-tab ${tab === "verification" ? "active" : ""}" data-acc-tab="verification">Verifikasi Penjual</button>
                 <button type="button" class="account-tab ${tab === "selling" ? "active" : ""}" data-acc-tab="selling">Toko Saya (${myProducts.length})</button>
             </div>
@@ -1023,6 +1220,28 @@
 
         body.querySelectorAll("[data-acc-tab]").forEach(btn => {
             btn.addEventListener("click", () => renderAccountDashboard(btn.dataset.accTab));
+        });
+
+        body.querySelectorAll("[data-resume-snap]").forEach(btn => {
+            btn.addEventListener("click", () => resumeMidtransPayment(btn.dataset.resumeSnap));
+        });
+
+        body.querySelectorAll("[data-wish-remove]").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                await toggleWishlist(btn.dataset.wishRemove);
+                renderAccountDashboard("wishlist");
+            });
+        });
+
+        body.querySelectorAll("[data-wish-detail]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.getElementById("accountModal")?.classList.remove("open");
+                if (typeof window.openProductDetail === "function") {
+                    window.openProductDetail(btn.dataset.wishDetail);
+                } else {
+                    window.location.href = `index.html#katalog`;
+                }
+            });
         });
 
         body.querySelectorAll("[data-secure-order-file]").forEach(btn => {
@@ -1458,13 +1677,18 @@
         getCurrentUser,
         getSellerVerification,
         isVerifiedSeller,
+        isAdmin,
         refreshProfile,
         openAuthModal,
         openSellerVerificationModal,
         openAccountModal,
         openReviewModal,
         saveOrder,
+        createMidtransTransaction,
+        resumeMidtransPayment,
         getOrders,
+        getWishlistIds,
+        toggleWishlist,
         getOwnedProductIds,
         getOwnedProductLink,
         showToast,

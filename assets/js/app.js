@@ -21,7 +21,8 @@
         search: "",
         sort: "newest",
         page: 1,
-        paymentMethod: "QRIS"
+        paymentMethod: "QRIS",
+        appliedCoupon: null // { code, discount_amount, discount_type, discount_value }
     };
 
     // Daftar foto produk saat ini di form jual/edit: [{ url, file, preview }]
@@ -178,12 +179,14 @@
     }
 
     function buildProductCardHtml(p, ctx) {
-        const { esc, verSvg, user, ownedIds } = ctx;
+        const { esc, verSvg, user, ownedIds, wishlistIds } = ctx;
         const disc = getDiscountPercent(p.price, p.originalPrice);
         const isOwnProduct = user && p.sellerEmail && p.sellerEmail.toLowerCase() === user.email.toLowerCase();
         const isOwned = ownedIds.has(String(p.id));
+        const isWished = wishlistIds && wishlistIds.has(String(p.id));
         const ownedLink = isOwned ? window.EbookHubAuth?.getOwnedProductLink(p.id) : null;
         const isSellerVerified = p.sellerVerified !== false;
+        const storeHref = p.sellerId ? `store.html?seller=${encodeURIComponent(p.sellerId)}` : "";
 
         const safeUrl = window.EbookHubAuth?.sanitizeUrl || (u => u);
         let actionHtml = "";
@@ -218,13 +221,26 @@
                         ? `<span class="badge-community">Dimiliki</span>`
                         : (disc > 0 ? `<span class="badge-discount">-${disc}%</span>` : "")}
                 </div>
+                ${!isOwnProduct ? `
+                    <button type="button" class="wishlist-fab ${isWished ? "active" : ""}" data-toggle-wishlist="${p.id}" aria-label="${isWished ? "Hapus dari Wishlist" : "Simpan ke Wishlist"}" title="${isWished ? "Hapus dari Wishlist" : "Simpan ke Wishlist"}">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="${isWished ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                        </svg>
+                    </button>
+                ` : ""}
             </div>
             <div class="product-body">
                 <div class="product-type">
-                    <span class="seller-chip" title="${isSellerVerified ? "Penjual Terverifikasi" : "Penjual"}">
-                        <span>${esc(p.seller || "EbookHub")}</span>
-                        ${isSellerVerified ? verSvg : ""}
-                    </span>
+                    ${storeHref
+                        ? `<a href="${storeHref}" class="seller-chip seller-chip-link" title="Lihat toko ${esc(p.seller || "EbookHub")}">
+                               <span>${esc(p.seller || "EbookHub")}</span>
+                               ${isSellerVerified ? verSvg : ""}
+                           </a>`
+                        : `<span class="seller-chip" title="${isSellerVerified ? "Penjual Terverifikasi" : "Penjual"}">
+                               <span>${esc(p.seller || "EbookHub")}</span>
+                               ${isSellerVerified ? verSvg : ""}
+                           </span>`
+                    }
                 </div>
                 <h3 class="product-title" data-open-detail="${p.id}">${esc(p.title)}</h3>
                 <div class="product-meta">
@@ -247,6 +263,12 @@
         if (!root) return;
         root.querySelectorAll("[data-open-detail]").forEach(el => {
             el.addEventListener("click", () => openProductDetail(el.dataset.openDetail));
+        });
+        root.querySelectorAll("[data-toggle-wishlist]").forEach(btn => {
+            btn.addEventListener("click", async e => {
+                e.stopPropagation();
+                await window.EbookHubAuth?.toggleWishlist(btn.dataset.toggleWishlist);
+            });
         });
         root.querySelectorAll("[data-add-cart]").forEach(btn => {
             btn.addEventListener("click", () => addToCart(btn.dataset.addCart, false));
@@ -362,7 +384,8 @@
             esc: window.EbookHubAuth?.escapeHtml || (s => s),
             verSvg: window.EbookHubAuth?.VERIFIED_ICON_SVG || "",
             user: window.EbookHubAuth?.getCurrentUser(),
-            ownedIds: window.EbookHubAuth?.getOwnedProductIds() || new Set()
+            ownedIds: window.EbookHubAuth?.getOwnedProductIds() || new Set(),
+            wishlistIds: window.EbookHubAuth?.getWishlistIds ? window.EbookHubAuth.getWishlistIds() : new Set()
         };
 
         // Mode 1: Semua Kategori (Horizontal Swipeable Shelves per Kategori + Tombol Lihat Lainnya)
@@ -521,6 +544,9 @@
 
         const safeUrl = window.EbookHubAuth?.sanitizeUrl || (u => u);
         const gallery = (Array.isArray(p.images) && p.images.length ? p.images : [p.image]).map(u => safeUrl(u, true));
+        const isWished = window.EbookHubAuth?.getWishlistIds ? window.EbookHubAuth.getWishlistIds().has(String(p.id)) : false;
+        const storeHref = p.sellerId ? `store.html?seller=${encodeURIComponent(p.sellerId)}` : "";
+        const previewHref = p.previewUrl ? safeUrl(p.previewUrl, false) : "";
 
         body.innerHTML = `
             <div class="detail-modal-grid">
@@ -540,7 +566,7 @@
                     <div class="detail-specs">
                         <div><span>Format</span><strong>${esc(p.format || p.type)}</strong></div>
                         <div><span>Isi / Ukuran</span><strong>${esc(p.pages || p.size || "File Digital")}</strong></div>
-                        <div><span>Penjual</span><strong style="display:inline-flex;align-items:center;gap:4px;">${esc(p.seller || "EbookHub")} ${p.sellerVerified !== false ? verSvg : ""}</strong></div>
+                        <div><span>Penjual</span><strong>${storeHref ? `<a href="${storeHref}" class="seller-chip-link" style="display:inline-flex;align-items:center;gap:4px;">${esc(p.seller || "EbookHub")} ${p.sellerVerified !== false ? verSvg : ""}</a>` : `<span style="display:inline-flex;align-items:center;gap:4px;">${esc(p.seller || "EbookHub")} ${p.sellerVerified !== false ? verSvg : ""}</span>`}</strong></div>
                         <div><span>Pengiriman</span><strong style="color:var(--brand);">Instan di Akun</strong></div>
                     </div>
                 </div>
@@ -556,7 +582,7 @@
                         ${p.originalPrice > p.price ? `<span class="price-old">${formatRupiah(p.originalPrice)}</span>` : ""}
                         ${disc > 0 ? `<span class="badge-discount">Hemat ${disc}%</span>` : ""}
                     </div>
-                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
                         ${isOwn
                             ? `<button type="button" class="btn btn-secondary" style="flex:1;" id="detailEditOwnBtn">Edit Produk Ini</button>`
                             : isOwned
@@ -564,8 +590,13 @@
                                 : `
                                     <button type="button" class="btn btn-primary" style="flex:1;" id="detailBuyBtn">Beli Sekarang</button>
                                     <button type="button" class="btn btn-secondary" id="detailAddCartBtn">+ Keranjang</button>
+                                    <button type="button" class="btn btn-secondary ${isWished ? "wishlist-btn-active" : ""}" id="detailWishlistBtn" title="Simpan ke Wishlist">${isWished ? "&#9829; Disimpan" : "&#9825; Wishlist"}</button>
                                 `
                         }
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        ${previewHref && previewHref !== "#" ? `<a href="${esc(previewHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Lihat Sample Gratis &#8599;</a>` : ""}
+                        ${storeHref ? `<a href="${storeHref}" class="btn btn-ghost btn-sm">Kunjungi Toko Penjual</a>` : ""}
                         <a href="detail.html?slug=${encodeURIComponent(p.slug || p.id)}" class="btn btn-ghost btn-sm">Halaman Penuh</a>
                     </div>
                 </div>
@@ -590,6 +621,14 @@
         });
         document.getElementById("detailAddCartBtn")?.addEventListener("click", () => {
             addToCart(p.id, false);
+        });
+        document.getElementById("detailWishlistBtn")?.addEventListener("click", async e => {
+            const nowWished = await window.EbookHubAuth?.toggleWishlist(p.id);
+            const btn = e.currentTarget;
+            if (btn) {
+                btn.classList.toggle("wishlist-btn-active", Boolean(nowWished));
+                btn.innerHTML = nowWished ? "&#9829; Disimpan" : "&#9825; Wishlist";
+            }
         });
         document.getElementById("detailEditOwnBtn")?.addEventListener("click", () => {
             modal.classList.remove("open");
@@ -794,15 +833,35 @@
 
         if (footerEl) footerEl.style.display = "block";
         const subtotal = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
-        const serviceFee = typeof calculateMidtransFee === "function"
-            ? calculateMidtransFee(subtotal, state.paymentMethod)
+        let discountAmount = 0;
+        if (state.appliedCoupon) {
+            if (state.appliedCoupon.discount_type === "percent") {
+                discountAmount = Math.floor((subtotal * Math.min(100, Number(state.appliedCoupon.discount_value || 0))) / 100);
+                if (state.appliedCoupon.max_discount > 0) {
+                    discountAmount = Math.min(discountAmount, state.appliedCoupon.max_discount);
+                }
+            } else {
+                discountAmount = Math.min(subtotal, Number(state.appliedCoupon.discount_amount || state.appliedCoupon.discount_value || 0));
+            }
+        }
+        const afterDiscount = Math.max(0, subtotal - discountAmount);
+        const serviceFee = afterDiscount > 0 && typeof calculateMidtransFee === "function"
+            ? calculateMidtransFee(afterDiscount, state.paymentMethod)
             : 0;
-        const grandTotal = subtotal + serviceFee;
+        const grandTotal = afterDiscount + serviceFee;
 
         const subtotalEl = document.getElementById("cartSubtotalPrice");
+        const discountRowEl = document.getElementById("cartDiscountRow");
+        const discountLabelEl = document.getElementById("cartDiscountLabel");
+        const discountPriceEl = document.getElementById("cartDiscountPrice");
         const feeLabelEl = document.getElementById("cartFeeLabel");
         const feeEl = document.getElementById("cartServiceFee");
         if (subtotalEl) subtotalEl.textContent = formatRupiah(subtotal);
+        if (discountRowEl) {
+            discountRowEl.style.display = discountAmount > 0 ? "flex" : "none";
+            if (discountLabelEl) discountLabelEl.textContent = `Diskon Kupon (${state.appliedCoupon?.code || ""})`;
+            if (discountPriceEl) discountPriceEl.textContent = "-" + formatRupiah(discountAmount);
+        }
         if (feeLabelEl) feeLabelEl.textContent = `Biaya Layanan (${state.paymentMethod})`;
         if (feeEl) feeEl.textContent = formatRupiah(serviceFee);
         if (totalEl) totalEl.textContent = formatRupiah(grandTotal);
@@ -824,6 +883,59 @@
         });
     }
 
+    async function applyCartCoupon() {
+        const input = document.getElementById("cartCouponInput");
+        const statusEl = document.getElementById("cartCouponStatus");
+        const btn = document.getElementById("applyCouponBtn");
+        if (!input || !statusEl) return;
+
+        const code = input.value.trim().toUpperCase();
+        if (!code) {
+            state.appliedCoupon = null;
+            statusEl.textContent = "";
+            statusEl.className = "coupon-status-text";
+            renderCartDrawer();
+            return;
+        }
+
+        const cart = getCart();
+        const subtotal = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
+        if (subtotal <= 0) return;
+
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = "Cek...";
+        }
+
+        try {
+            const res = await window.validateCouponInSupabase(code, subtotal);
+            if (res && res.valid) {
+                state.appliedCoupon = {
+                    code: res.code || code,
+                    discount_type: res.discount_type,
+                    discount_value: Number(res.discount_value || 0),
+                    discount_amount: Number(res.discount_amount || 0)
+                };
+                statusEl.textContent = `Kupon ${state.appliedCoupon.code} aktif! Hemat ${formatRupiah(state.appliedCoupon.discount_amount)}.`;
+                statusEl.className = "coupon-status-text ok";
+            } else {
+                state.appliedCoupon = null;
+                statusEl.textContent = res?.message || "Kode promo tidak valid.";
+                statusEl.className = "coupon-status-text err";
+            }
+        } catch (err) {
+            state.appliedCoupon = null;
+            statusEl.textContent = "Gagal memeriksa kupon: " + err.message;
+            statusEl.className = "coupon-status-text err";
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = "Terapkan";
+            }
+            renderCartDrawer();
+        }
+    }
+
     async function processCheckout() {
         const cart = getCart();
         if (!cart.length) return;
@@ -841,35 +953,75 @@
         const btn = document.getElementById("checkoutBtn");
         if (btn) {
             btn.disabled = true;
-            btn.textContent = "Memproses pesanan...";
+            btn.textContent = "Menghubungkan ke Midtrans...";
         }
 
         try {
-            const subtotal = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
-            const serviceFee = typeof calculateMidtransFee === "function"
-                ? calculateMidtransFee(subtotal, state.paymentMethod)
-                : 0;
-            const total = subtotal + serviceFee;
-            const order = {
-                id: "EH" + String(Date.now()).slice(-6),
-                date: new Date().toISOString(),
-                userEmail: user.email,
-                userName: user.name,
+            const productIds = cart.map(item => item.id);
+            const tx = await window.EbookHubAuth.createMidtransTransaction({
+                productIds,
                 paymentMethod: state.paymentMethod,
-                subtotal,
-                serviceFee,
-                total,
-                items: cart
-            };
+                couponCode: state.appliedCoupon?.code || ""
+            });
 
-            await window.EbookHubAuth.saveOrder(order);
             saveCart([]);
+            state.appliedCoupon = null;
+            const couponInput = document.getElementById("cartCouponInput");
+            const couponStatus = document.getElementById("cartCouponStatus");
+            if (couponInput) couponInput.value = "";
+            if (couponStatus) couponStatus.textContent = "";
             closeCartDrawer();
-            renderCatalog();
-            window.EbookHubAuth.showToast("Pembayaran berhasil. File produk tersedia di menu Pembelian.", "success");
-            window.EbookHubAuth.openAccountModal("orders");
+
+            if (tx.free_checkout || tx.status === "paid") {
+                if (typeof window.fetchProductsFromSupabase === "function") {
+                    await window.fetchProductsFromSupabase();
+                }
+                renderCatalog();
+                window.EbookHubAuth.showToast("Pesanan berhasil! File produk sudah tersedia di menu Pembelian.", "success");
+                window.EbookHubAuth.openAccountModal("orders");
+                return;
+            }
+
+            if (tx.snap_token) {
+                const snapLoaded = typeof window.loadMidtransSnapScript === "function"
+                    ? await window.loadMidtransSnapScript(Boolean(tx.is_production))
+                    : Boolean(window.snap);
+
+                if (snapLoaded && window.snap && typeof window.snap.pay === "function") {
+                    window.snap.pay(tx.snap_token, {
+                        onSuccess: async () => {
+                            await window.EbookHubAuth.refreshProfile();
+                            if (typeof window.fetchProductsFromSupabase === "function") {
+                                await window.fetchProductsFromSupabase();
+                            }
+                            renderCatalog();
+                            window.EbookHubAuth.showToast("Pembayaran berhasil! File produk sudah dapat diakses.", "success");
+                            window.EbookHubAuth.openAccountModal("orders");
+                        },
+                        onPending: async () => {
+                            await window.EbookHubAuth.refreshProfile();
+                            window.EbookHubAuth.showToast("Pesanan dibuat. Selesaikan pembayaran Anda melalui Midtrans.", "info");
+                            window.EbookHubAuth.openAccountModal("orders");
+                        },
+                        onError: () => {
+                            window.EbookHubAuth.showToast("Pembayaran gagal. Anda dapat mencoba lagi di menu Pembelian.", "error");
+                            window.EbookHubAuth.openAccountModal("orders");
+                        },
+                        onClose: () => {
+                            window.EbookHubAuth.showToast("Jendela pembayaran ditutup. Lanjutkan kapan saja di menu Pembelian.", "info");
+                            window.EbookHubAuth.openAccountModal("orders");
+                        }
+                    });
+                } else if (tx.redirect_url) {
+                    window.EbookHubAuth.showToast("Membuka halaman pembayaran Midtrans...", "info");
+                    window.open(tx.redirect_url, "_blank", "noopener,noreferrer");
+                    window.EbookHubAuth.openAccountModal("orders");
+                } else {
+                    window.EbookHubAuth.openAccountModal("orders");
+                }
+            }
         } catch (err) {
-            window.EbookHubAuth?.showToast("Gagal memproses pesanan: " + err.message, "error");
+            window.EbookHubAuth?.showToast("Gagal memproses pembayaran: " + err.message, "error");
         } finally {
             if (btn) {
                 btn.disabled = false;
@@ -947,6 +1099,8 @@
         const driveInput = document.getElementById("sellDrive");
         driveInput.value = "";
         driveInput.placeholder = "Memuat tautan file aman...";
+        const previewInput = document.getElementById("sellPreviewUrl");
+        if (previewInput) previewInput.value = prod.previewUrl || "";
         document.getElementById("sellDesc").value = prod.description || "";
         document.getElementById("sellFormError").textContent = "";
         document.getElementById("sellModalTitle").textContent = "Edit Produk Digital";
@@ -972,6 +1126,7 @@
 
     window.openSellModal = openSellModal;
     window.openEditProductModal = openEditProductModal;
+    window.openProductDetail = openProductDetail;
 
     /* ----------------------------------------------------------------------
        Initialization
@@ -1045,6 +1200,13 @@
             });
         });
 
+        document.getElementById("applyCouponBtn")?.addEventListener("click", applyCartCoupon);
+        document.getElementById("cartCouponInput")?.addEventListener("keydown", e => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                applyCartCoupon();
+            }
+        });
         document.getElementById("checkoutBtn")?.addEventListener("click", processCheckout);
 
         // Detail Modal Close
@@ -1117,6 +1279,7 @@
             const price = Number(document.getElementById("sellPrice").value);
             const originalPrice = Number(document.getElementById("sellOriginalPrice").value) || 0;
             const drive = document.getElementById("sellDrive").value.trim();
+            const previewUrl = (document.getElementById("sellPreviewUrl")?.value || "").trim();
             const description = document.getElementById("sellDesc").value.trim();
             const errEl = document.getElementById("sellFormError");
             const submitBtn = document.getElementById("sellSubmitBtn");
@@ -1132,6 +1295,10 @@
             }
             if (!/^https?:\/\/.+/i.test(drive)) {
                 errEl.textContent = "Tautan file harus diawali https:// atau http://.";
+                return;
+            }
+            if (previewUrl && !/^https?:\/\/.+/i.test(previewUrl)) {
+                errEl.textContent = "Tautan preview harus diawali https:// atau http://.";
                 return;
             }
             if (sellPhotoList.length < MIN_PRODUCT_PHOTOS) {
@@ -1162,6 +1329,7 @@
                         seller: storeName,
                         seller_verified: true,
                         drive,
+                        preview_url: previewUrl || null,
                         description
                     }, sellPhotoList, user.id);
 
@@ -1186,6 +1354,7 @@
                         rating: 5.0,
                         sales: 0,
                         drive,
+                        preview_url: previewUrl || null,
                         description
                     }, sellPhotoList);
 
@@ -1205,9 +1374,10 @@
             }
         });
 
-        // Sync catalog on auth or product changes
+        // Sync catalog on auth, product, or wishlist changes
         window.addEventListener("ebookhub:productschange", renderCatalog);
         window.addEventListener("ebookhub:authchange", renderCatalog);
+        window.addEventListener("ebookhub:wishlistchange", renderCatalog);
 
         // FAQ Accordion
         document.querySelectorAll(".faq-q").forEach(btn => {

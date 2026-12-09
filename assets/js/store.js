@@ -1,0 +1,269 @@
+/* ==========================================================================
+   EbookHub Marketplace — Halaman Toko Publik Penjual (store.html)
+   ========================================================================== */
+
+(function () {
+    const CART_KEY = "ebookhub_cart_v2";
+    const params = new URLSearchParams(window.location.search);
+    const sellerId = (params.get("seller") || "").trim();
+
+    let publicProfile = null;
+    let storeSearch = "";
+    let storeSort = "newest";
+
+    function esc(str) {
+        return window.EbookHubAuth?.escapeHtml
+            ? window.EbookHubAuth.escapeHtml(str)
+            : String(str || "");
+    }
+
+    function safeUrl(url, allowRelative = false) {
+        return window.EbookHubAuth?.sanitizeUrl
+            ? window.EbookHubAuth.sanitizeUrl(url, allowRelative)
+            : String(url || "#");
+    }
+
+    function fmt(amount) {
+        return typeof formatRupiah === "function"
+            ? formatRupiah(amount)
+            : "Rp " + Number(amount || 0).toLocaleString("id-ID");
+    }
+
+    function addToCartAndGo(product) {
+        if (!product) return;
+        let cart = [];
+        try {
+            cart = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+        } catch {
+            cart = [];
+        }
+        if (!cart.some(i => String(i.id) === String(product.id))) {
+            cart.push({
+                id: product.id,
+                title: product.title,
+                price: product.price,
+                image: product.image,
+                type: product.type || product.format
+            });
+            localStorage.setItem(CART_KEY, JSON.stringify(cart));
+        }
+        window.EbookHubAuth?.showToast(`"${product.shortTitle || product.title}" masuk ke keranjang.`, "success");
+    }
+
+    function renderStore() {
+        const root = document.getElementById("publicStoreRoot");
+        if (!root) return;
+
+        if (!sellerId) {
+            root.innerHTML = `
+                <div class="seller-empty-products" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);">
+                    <h3>Toko tidak ditemukan</h3>
+                    <p>Parameter penjual tidak valid. Kembali ke katalog untuk menjelajahi produk digital.</p>
+                    <a href="index.html#katalog" class="btn btn-primary btn-sm">Kembali ke Katalog</a>
+                </div>
+            `;
+            return;
+        }
+
+        const allProducts = typeof getAllProducts === "function" ? getAllProducts() : [];
+        const sellerProducts = allProducts.filter(p => String(p.sellerId) === String(sellerId));
+
+        if (!publicProfile && !sellerProducts.length) {
+            root.innerHTML = `
+                <div class="seller-empty-products" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);">
+                    <h3>Toko belum tersedia</h3>
+                    <p>Penjual ini belum memiliki produk aktif atau tautan toko tidak ditemukan.</p>
+                    <a href="index.html#katalog" class="btn btn-primary btn-sm">Jelajahi Katalog</a>
+                </div>
+            `;
+            return;
+        }
+
+        const storeName = publicProfile?.store_name || sellerProducts[0]?.seller || "Kreator EbookHub";
+        const isVerified = publicProfile ? publicProfile.seller_status === "verified" : true;
+        const category = publicProfile?.store_category || sellerProducts[0]?.category || "Produk Digital";
+        const portfolio = publicProfile?.portfolio || "";
+        const joinedDate = publicProfile?.created_at
+            ? new Date(publicProfile.created_at).toLocaleDateString("id-ID", { month: "long", year: "numeric" })
+            : "";
+
+        document.title = `${storeName} — Toko Kreator | EbookHub`;
+
+        const verSvg = window.EbookHubAuth?.VERIFIED_ICON_SVG || "";
+        const totalSales = sellerProducts.reduce((sum, p) => sum + Number(p.sales || 0), 0);
+        const avgRating = sellerProducts.length
+            ? (sellerProducts.reduce((sum, p) => sum + Number(p.rating || 5), 0) / sellerProducts.length).toFixed(1)
+            : "5.0";
+
+        let filtered = [...sellerProducts];
+        if (storeSearch.trim()) {
+            const q = storeSearch.trim().toLowerCase();
+            filtered = filtered.filter(p =>
+                (p.title || "").toLowerCase().includes(q) ||
+                (p.category || "").toLowerCase().includes(q) ||
+                (p.description || "").toLowerCase().includes(q)
+            );
+        }
+        if (storeSort === "bestseller") filtered.sort((a, b) => (b.sales || 0) - (a.sales || 0));
+        else if (storeSort === "price-asc") filtered.sort((a, b) => (a.price || 0) - (b.price || 0));
+        else if (storeSort === "price-desc") filtered.sort((a, b) => (b.price || 0) - (a.price || 0));
+        else if (storeSort === "rating") filtered.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+
+        const wishIds = window.EbookHubAuth?.getWishlistIds ? window.EbookHubAuth.getWishlistIds() : new Set();
+        const ownedIds = window.EbookHubAuth?.getOwnedProductIds ? window.EbookHubAuth.getOwnedProductIds() : new Set();
+
+        root.innerHTML = `
+            <section class="seller-profile-card">
+                <div class="seller-profile-top">
+                    <div class="seller-identity">
+                        <div class="seller-avatar-lg" aria-hidden="true">${esc(storeName.charAt(0).toUpperCase())}</div>
+                        <div class="seller-identity-text">
+                            <div class="seller-title-row">
+                                <h1>${esc(storeName)}</h1>
+                                ${isVerified ? `<span class="badge-status badge-verified">${verSvg} Penjual Terverifikasi</span>` : ""}
+                            </div>
+                            <div class="seller-meta-chips" style="margin-top:8px;">
+                                <span>Kategori: <strong>${esc(category)}</strong></span>
+                                ${joinedDate ? `<span>Bergabung ${esc(joinedDate)}</span>` : ""}
+                                ${portfolio ? `<a href="${esc(safeUrl(portfolio))}" target="_blank" rel="noopener noreferrer" class="seller-portfolio-link">Portofolio &#8599;</a>` : ""}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="seller-profile-actions">
+                        <a href="index.html#katalog" class="btn btn-secondary btn-sm">&larr; Semua Katalog</a>
+                    </div>
+                </div>
+
+                <div class="seller-kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+                    <div class="seller-kpi-card">
+                        <span>Produk Aktif</span>
+                        <strong>${sellerProducts.length}</strong>
+                    </div>
+                    <div class="seller-kpi-card">
+                        <span>Total Terjual</span>
+                        <strong>${totalSales.toLocaleString("id-ID")}</strong>
+                    </div>
+                    <div class="seller-kpi-card">
+                        <span>Rata-rata Rating</span>
+                        <strong>&#9733; ${avgRating}</strong>
+                    </div>
+                </div>
+            </section>
+
+            <section class="seller-products-panel">
+                <div class="seller-products-header">
+                    <div>
+                        <span class="section-kicker">Etalase Kreator</span>
+                        <h2>Produk dari ${esc(storeName)}</h2>
+                    </div>
+                    <div class="seller-products-toolbar">
+                        <div class="catalog-search-inline">
+                            <input type="search" id="storeSearchInput" placeholder="Cari di toko ini..." value="${esc(storeSearch)}">
+                        </div>
+                        <select id="storeSortSelect" class="sort-select" aria-label="Urutkan produk">
+                            <option value="newest">Terbaru</option>
+                            <option value="bestseller">Terlaris</option>
+                            <option value="price-asc">Harga Terendah</option>
+                            <option value="price-desc">Harga Tertinggi</option>
+                            <option value="rating">Rating Tertinggi</option>
+                        </select>
+                    </div>
+                </div>
+
+                ${!filtered.length
+                    ? `<div class="seller-empty-products"><p>Tidak ada produk yang cocok.</p></div>`
+                    : `<div class="product-grid" style="display:grid;">
+                        ${filtered.map(p => {
+                            const disc = typeof getDiscountPercent === "function" ? getDiscountPercent(p.price, p.originalPrice) : 0;
+                            const isOwned = ownedIds.has(String(p.id));
+                            const isWished = wishIds.has(String(p.id));
+                            return `
+                            <article class="product-card">
+                                <div class="product-thumb">
+                                    <img src="${esc(safeUrl(p.image, true))}" alt="${esc(p.title)}" loading="lazy">
+                                    <div class="product-badges">
+                                        <span class="badge-cat">${esc(p.category)}</span>
+                                        ${isOwned ? `<span class="badge-community">Dimiliki</span>` : (disc > 0 ? `<span class="badge-discount">-${disc}%</span>` : "")}
+                                    </div>
+                                    <button type="button" class="wishlist-fab ${isWished ? "active" : ""}" data-store-wish="${p.id}" aria-label="Wishlist">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="${isWished ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="product-body">
+                                    <h3 class="product-title">${esc(p.title)}</h3>
+                                    <div class="product-meta">
+                                        <span class="product-rating"><span>&#9733;</span> ${Number(p.rating || 5).toFixed(1)}</span>
+                                        <span>${Number(p.sales || 0).toLocaleString("id-ID")} terjual</span>
+                                    </div>
+                                    <div class="product-price-row">
+                                        <span class="price-now">${fmt(p.price)}</span>
+                                        ${p.originalPrice > p.price ? `<span class="price-old">${fmt(p.originalPrice)}</span>` : ""}
+                                    </div>
+                                    <div class="product-actions">
+                                        ${isOwned
+                                            ? `<button type="button" class="btn btn-primary btn-sm" data-store-access="${p.id}">Akses File</button>`
+                                            : `<button type="button" class="btn btn-primary btn-sm" data-store-cart="${p.id}">+ Keranjang</button>`
+                                        }
+                                        ${p.previewUrl
+                                            ? `<a href="${esc(safeUrl(p.previewUrl))}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Sample</a>`
+                                            : `<a href="index.html#katalog" class="btn btn-secondary btn-sm">Katalog</a>`
+                                        }
+                                    </div>
+                                </div>
+                            </article>
+                            `;
+                        }).join("")}
+                    </div>`
+                }
+            </section>
+        `;
+
+        const sortEl = root.querySelector("#storeSortSelect");
+        if (sortEl) sortEl.value = storeSort;
+
+        root.querySelector("#storeSearchInput")?.addEventListener("input", e => {
+            storeSearch = e.target.value;
+            renderStore();
+        });
+        sortEl?.addEventListener("change", e => {
+            storeSort = e.target.value;
+            renderStore();
+        });
+        root.querySelectorAll("[data-store-wish]").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                await window.EbookHubAuth?.toggleWishlist(btn.dataset.storeWish);
+                renderStore();
+            });
+        });
+        root.querySelectorAll("[data-store-cart]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const prod = sellerProducts.find(p => String(p.id) === String(btn.dataset.storeCart));
+                addToCartAndGo(prod);
+            });
+        });
+        root.querySelectorAll("[data-store-access]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                if (typeof window.openSecureProductFile === "function") {
+                    window.openSecureProductFile(btn.dataset.storeAccess);
+                }
+            });
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+        const mobileDrawer = document.getElementById("mobileDrawer");
+        document.getElementById("openMobileMenu")?.addEventListener("click", () => mobileDrawer?.classList.add("open"));
+        document.getElementById("closeMobileMenu")?.addEventListener("click", () => mobileDrawer?.classList.remove("open"));
+        document.getElementById("closeMobileBackdrop")?.addEventListener("click", () => mobileDrawer?.classList.remove("open"));
+
+        if (sellerId && typeof window.fetchPublicSellerProfile === "function") {
+            publicProfile = await window.fetchPublicSellerProfile(sellerId);
+        }
+        renderStore();
+        window.addEventListener("ebookhub:productschange", renderStore);
+        window.addEventListener("ebookhub:authchange", renderStore);
+        window.addEventListener("ebookhub:wishlistchange", renderStore);
+    });
+})();

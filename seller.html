@@ -15,7 +15,7 @@
     <link rel="icon" type="image/svg+xml" href="assets/images/logo/logo.svg">
     <link rel="icon" href="favicon.ico?v=2" sizes="any">
     <link rel="apple-touch-icon" href="favicon-180x180.png?v=2">
-    <link rel="stylesheet" href="assets/css/style.css?v=10">
+    <link rel="stylesheet" href="assets/css/style.css?v=11">
 </head>
 <body>
 
@@ -153,6 +153,12 @@
                 </div>
 
                 <div class="form-group">
+                    <label for="sellPreviewUrl">Tautan Preview / Sample Gratis (Opsional)</label>
+                    <input type="url" id="sellPreviewUrl" class="form-control" placeholder="https://drive.google.com/... (contoh beberapa halaman PDF / demo)">
+                    <span class="form-hint">Tautan publik agar calon pembeli bisa melihat contoh isi sebelum membeli.</span>
+                </div>
+
+                <div class="form-group">
                     <label for="sellPhotosInput">Foto Produk (Minimal 1, Maksimal 3 Foto · Rasio 1:1) *</label>
                     <input type="file" id="sellPhotosInput" class="sr-only" accept="image/jpeg,image/png,image/webp" multiple>
                     <div class="photo-upload-grid" id="sellPhotosGrid"></div>
@@ -224,9 +230,9 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="assets/js/supabase-client.js?v=4"></script>
-    <script src="assets/js/data.js?v=9"></script>
-    <script src="assets/js/auth.js?v=8"></script>
-    <script src="assets/js/seller.js?v=2"></script>
+    <script src="assets/js/supabase-client.js?v=5"></script>
+    <script src="assets/js/data.js?v=10"></script>
+    <script src="assets/js/auth.js?v=9"></script>
+    <script src="assets/js/seller.js?v=4"></script>
 </body>
 </html>
