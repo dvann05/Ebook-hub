@@ -1882,6 +1882,17 @@
         bindGlobalEvents();
         renderAuthNav();
 
+        document.getElementById("mobMyOrdersBtn")?.addEventListener("click", e => {
+            e.preventDefault();
+            document.getElementById("mobileDrawer")?.classList.remove("open");
+            if (!getCurrentUser()) {
+                showToast("Masuk akun terlebih dahulu untuk melihat pesanan Anda.", "info");
+                openAuthModal("login", () => openAccountModal("orders"));
+                return;
+            }
+            openAccountModal("orders");
+        });
+
         if (window.sb) {
             const { data } = await window.sb.auth.getSession();
             await hydrateSession(data?.session || null);
