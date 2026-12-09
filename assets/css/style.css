@@ -3549,3 +3549,188 @@ textarea.form-control {
     text-align: left;
     user-select: all;
 }
+
+
+/* ==========================================================================
+   Cancel Order Confirmation Modal (Editorial Style)
+   ========================================================================== */
+#cancelOrderModal {
+    z-index: 1200;
+}
+
+.cancel-modal-box {
+    max-width: 440px;
+    padding: 28px 26px 24px;
+}
+
+.cancel-modal-head {
+    text-align: center;
+    margin-bottom: 18px;
+}
+
+.cancel-modal-icon {
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 14px;
+    border-radius: 999px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #c62828;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 18px rgba(198, 40, 40, 0.1);
+}
+
+.cancel-modal-head h3 {
+    font-family: var(--font-serif);
+    font-size: 1.45rem;
+    line-height: 1.2;
+    color: var(--ink);
+    margin-bottom: 6px;
+}
+
+.cancel-modal-head p {
+    font-size: 0.86rem;
+    color: var(--muted);
+    line-height: 1.55;
+}
+
+.cancel-order-summary {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    padding: 14px 16px;
+    margin-bottom: 16px;
+}
+
+.cancel-summary-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 4px;
+}
+
+.cancel-summary-top span {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--ink-2);
+    letter-spacing: 0.02em;
+}
+
+.cancel-summary-top strong {
+    font-size: 1.02rem;
+    color: var(--ink);
+}
+
+.cancel-summary-meta {
+    font-size: 0.78rem;
+    color: var(--muted);
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px dashed var(--border-strong);
+}
+
+.cancel-summary-items {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cancel-summary-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.cancel-summary-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--brand);
+    flex-shrink: 0;
+}
+
+.cancel-reason-block {
+    margin-bottom: 20px;
+}
+
+.cancel-reason-label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 8px;
+}
+
+.cancel-reason-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.cancel-reason-chip {
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.cancel-reason-chip:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+}
+
+.cancel-reason-chip.active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+}
+
+.cancel-modal-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    gap: 10px;
+}
+
+.btn-danger-solid {
+    background: #c62828;
+    color: #fff;
+    border: 1px solid #c62828;
+    border-radius: var(--r-sm);
+    padding: 10px 16px;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.btn-danger-solid:hover:not(:disabled) {
+    background: #a91f1f;
+    box-shadow: 0 6px 16px rgba(198, 40, 40, 0.22);
+}
+
+.btn-danger-solid:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+    .cancel-modal-box {
+        padding: 22px 18px 18px;
+    }
+    .cancel-modal-actions {
+        grid-template-columns: 1fr;
+    }
+}

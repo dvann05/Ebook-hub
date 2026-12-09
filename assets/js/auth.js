@@ -358,6 +358,106 @@
         await fetchUserOrders(currentUserState.id);
     }
 
+    function openCancelOrderModal(order) {
+        if (!order) return;
+        injectModals();
+        const modal = document.getElementById("cancelOrderModal");
+        const body = document.getElementById("cancelOrderModalBody");
+        if (!modal || !body) return;
+
+        const fmt = typeof formatRupiah === "function" ? formatRupiah : (n => "Rp " + Number(n || 0).toLocaleString("id-ID"));
+        const items = Array.isArray(order.items) ? order.items : [];
+        const reasons = [
+            "Ingin ganti metode pembayaran",
+            "Ingin menggunakan kode promo",
+            "Berubah pikiran",
+            "Salah memilih produk"
+        ];
+
+        body.innerHTML = `
+            <div class="cancel-modal-head">
+                <div class="cancel-modal-icon" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="15" y1="9" x2="9" y2="15"></line>
+                        <line x1="9" y1="9" x2="15" y2="15"></line>
+                    </svg>
+                </div>
+                <h3 id="cancelOrderModalTitle">Batalkan Pesanan Ini?</h3>
+                <p>Pesanan yang dibatalkan akan dipindahkan ke tab <strong>Pembatalan</strong> dan tautan pembayaran Midtrans tidak lagi aktif.</p>
+            </div>
+
+            <div class="cancel-order-summary">
+                <div class="cancel-summary-top">
+                    <span>Pesanan #${escapeHtml(order.id)}</span>
+                    <strong>${fmt(order.total)}</strong>
+                </div>
+                <div class="cancel-summary-meta">
+                    Metode: ${escapeHtml(order.paymentMethod || "-")} · ${items.length} produk
+                </div>
+                <div class="cancel-summary-items">
+                    ${items.map(it => `
+                        <div class="cancel-summary-item">
+                            <span class="cancel-summary-dot"></span>
+                            <span>${escapeHtml(it.title)}</span>
+                        </div>
+                    `).join("")}
+                </div>
+            </div>
+
+            <div class="cancel-reason-block">
+                <label class="cancel-reason-label">Alasan pembatalan (opsional)</label>
+                <div class="cancel-reason-chips" id="cancelReasonChips">
+                    ${reasons.map((r, idx) => `
+                        <button type="button" class="cancel-reason-chip ${idx === 0 ? "active" : ""}" data-reason="${escapeHtml(r)}">${escapeHtml(r)}</button>
+                    `).join("")}
+                </div>
+            </div>
+
+            <div class="cancel-modal-actions">
+                <button type="button" class="btn btn-secondary" id="keepOrderBtn">Kembali</button>
+                <button type="button" class="btn btn-danger-solid" id="confirmCancelOrderBtn">Ya, Batalkan Pesanan</button>
+            </div>
+        `;
+
+        const closeModal = () => modal.classList.remove("open");
+        document.getElementById("closeCancelOrderModal")?.addEventListener("click", closeModal, { once: true });
+        body.querySelector("#keepOrderBtn")?.addEventListener("click", closeModal);
+
+        modal.onclick = e => {
+            if (e.target === modal) closeModal();
+        };
+
+        body.querySelectorAll("[data-reason]").forEach(chip => {
+            chip.addEventListener("click", () => {
+                body.querySelectorAll("[data-reason]").forEach(c => c.classList.remove("active"));
+                chip.classList.add("active");
+            });
+        });
+
+        body.querySelector("#confirmCancelOrderBtn")?.addEventListener("click", async e => {
+            const btn = e.currentTarget;
+            const keepBtn = body.querySelector("#keepOrderBtn");
+            btn.disabled = true;
+            if (keepBtn) keepBtn.disabled = true;
+            btn.textContent = "Membatalkan pesanan...";
+
+            try {
+                await cancelPendingOrder(order.id);
+                closeModal();
+                showToast(`Pesanan #${order.id} dipindahkan ke tab Pembatalan.`, "info");
+                renderAccountDashboard("cancelled");
+            } catch (err) {
+                showToast("Gagal membatalkan pesanan: " + err.message, "error");
+                btn.disabled = false;
+                if (keepBtn) keepBtn.disabled = false;
+                btn.textContent = "Ya, Batalkan Pesanan";
+            }
+        });
+
+        modal.classList.add("open");
+    }
+
     async function resumeMidtransPayment(snapToken) {
         if (!snapToken) {
             showToast("Token pembayaran tidak tersedia.", "error");
@@ -514,6 +614,16 @@
                 <div class="modal-box">
                     <button type="button" class="modal-close" id="closeReviewModal" aria-label="Tutup">&times;</button>
                     <div id="reviewModalBody"></div>
+                </div>
+            </div>`);
+        }
+
+        if (!document.getElementById("cancelOrderModal")) {
+            document.body.insertAdjacentHTML("beforeend", `
+            <div class="modal-backdrop" id="cancelOrderModal" role="dialog" aria-modal="true" aria-labelledby="cancelOrderModalTitle">
+                <div class="modal-box cancel-modal-box">
+                    <button type="button" class="modal-close" id="closeCancelOrderModal" aria-label="Tutup">&times;</button>
+                    <div id="cancelOrderModalBody"></div>
                 </div>
             </div>`);
         }
@@ -1291,19 +1401,11 @@
         });
 
         body.querySelectorAll("[data-cancel-order]").forEach(btn => {
-            btn.addEventListener("click", async () => {
+            btn.addEventListener("click", () => {
                 const orderId = btn.dataset.cancelOrder;
-                if (!confirm(`Batalkan pesanan #${orderId}?`)) return;
-                btn.disabled = true;
-                btn.textContent = "Membatalkan...";
-                try {
-                    await cancelPendingOrder(orderId);
-                    showToast(`Pesanan #${orderId} dipindahkan ke tab Pembatalan.`, "info");
-                    renderAccountDashboard("cancelled");
-                } catch (err) {
-                    showToast("Gagal membatalkan pesanan: " + err.message, "error");
-                    btn.disabled = false;
-                    btn.textContent = "Batalkan Pesanan";
+                const targetOrder = orders.find(o => String(o.id) === String(orderId));
+                if (targetOrder) {
+                    openCancelOrderModal(targetOrder);
                 }
             });
         });
