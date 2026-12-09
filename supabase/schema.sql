@@ -38,7 +38,7 @@ create policy "Users can insert own profile"
     on public.profiles for insert
     with check (
         auth.uid() = id
-        and seller_status = 'unverified'
+        and seller_status in ('unverified', 'pending')
         and verified_at is null
     );
 
@@ -101,6 +101,16 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
     after insert on auth.users
     for each row execute function public.handle_new_user();
+
+-- Backfill: pastikan semua user yang sudah terlanjur daftar sebelumnya juga punya baris di public.profiles
+insert into public.profiles (id, name, email, seller_status)
+select
+    u.id,
+    coalesce(u.raw_user_meta_data->>'name', u.raw_user_meta_data->>'full_name', split_part(u.email, '@', 1)),
+    coalesce(u.email, ''),
+    'unverified'
+from auth.users u
+on conflict (id) do nothing;
 
 -- 2. Tabel Produk Digital (dengan validasi ketat anti XSS / spoofing)
 create table if not exists public.products (
