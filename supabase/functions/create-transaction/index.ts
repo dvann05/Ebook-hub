@@ -1,11 +1,3 @@
-// ============================================================================
-// EbookHub — Supabase Edge Function: create-transaction (Midtrans Snap)
-// Deploy: supabase functions deploy create-transaction --no-verify-jwt
-// Secrets:
-//   supabase secrets set MIDTRANS_SERVER_KEY=SB-Mid-server-xxxx
-//   supabase secrets set MIDTRANS_IS_PRODUCTION=false
-// ============================================================================
-
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -58,7 +50,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // 1. Verifikasi user JWT
     const userClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
     });
@@ -71,7 +62,6 @@ Deno.serve(async (req: Request) => {
     }
     const user = userData.user;
 
-    // 2. Parse request body
     const body = await req.json();
     const productIds: string[] = Array.isArray(body.product_ids)
       ? [...new Set(body.product_ids.map((id: unknown) => String(id)).filter(Boolean))]
@@ -88,10 +78,9 @@ Deno.serve(async (req: Request) => {
 
     const adminClient = createClient(supabaseUrl, supabaseServiceKey);
 
-    // 3. Ambil harga asli produk dari database (anti manipulasi harga frontend)
     const { data: products, error: prodErr } = await adminClient
       .from("products")
-      .select("id, title, price, image, type, format, seller_id")
+      .select("id, title, price, image, type, format, seller_id, sales")
       .in("id", productIds);
 
     if (prodErr || !products || !products.length) {
@@ -101,7 +90,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Cegah membeli produk sendiri
     const ownProduct = products.find((p) => p.seller_id === user.id);
     if (ownProduct) {
       return new Response(
@@ -112,7 +100,6 @@ Deno.serve(async (req: Request) => {
 
     const subtotal = products.reduce((sum, p) => sum + Number(p.price || 0), 0);
 
-    // 4. Validasi kupon jika ada
     let discountAmount = 0;
     let appliedCouponCode: string | null = null;
 
@@ -151,7 +138,6 @@ Deno.serve(async (req: Request) => {
 
     const orderId = `EH-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // 5. Jika total = 0 (kupon 100%), langsung tandai lunas
     if (grandTotal === 0) {
       const { error: insertErr } = await adminClient.from("orders").insert({
         id: orderId,
@@ -173,11 +159,10 @@ Deno.serve(async (req: Request) => {
         throw new Error(insertErr.message);
       }
 
-      // Tambah jumlah terjual & penggunaan kupon
       for (const p of products) {
         await adminClient
           .from("products")
-          .update({ sales: Number((p as Record<string, unknown>).sales || 0) + 1 })
+          .update({ sales: Number(p.sales || 0) + 1 })
           .eq("id", p.id);
       }
       if (appliedCouponCode) {
@@ -214,7 +199,6 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 6. Panggil Midtrans Snap API
     const snapBaseUrl = isProduction
       ? "https://app.midtrans.com/snap/v1/transactions"
       : "https://app.sandbox.midtrans.com/snap/v1/transactions";
@@ -285,7 +269,6 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 7. Simpan order pending ke Supabase
     const { error: orderInsertErr } = await adminClient.from("orders").insert({
       id: orderId,
       user_id: user.id,

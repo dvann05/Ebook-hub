@@ -8,7 +8,7 @@
     const GOOGLE_CLIENT_ID = "1058880570106-7qcol9jqfp4u34vfc8cs6dola1vlg2tm.apps.googleusercontent.com";
 
     // Konfigurasi Midtrans Snap (Sandbox -> ganti ke Production setelah verifikasi Midtrans disetujui)
-    const MIDTRANS_CLIENT_KEY = ""; // Isi dengan SB-Mid-client-xxxx (Sandbox) atau Mid-client-xxxx (Production)
+    const MIDTRANS_CLIENT_KEY = "Mid-client-WROg7wOB1xtV6ycX";
     const MIDTRANS_IS_PRODUCTION = false;
 
     window.EBOOKHUB_SUPABASE_URL = SUPABASE_URL;

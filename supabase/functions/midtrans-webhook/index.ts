@@ -1,10 +1,3 @@
-// ============================================================================
-// EbookHub — Supabase Edge Function: midtrans-webhook
-// Deploy: supabase functions deploy midtrans-webhook --no-verify-jwt
-// Midtrans Dashboard -> Settings -> Configuration -> Payment Notification URL:
-//   https://<PROJECT_REF>.supabase.co/functions/v1/midtrans-webhook
-// ============================================================================
-
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 async function sha512Hex(input: string): Promise<string> {
@@ -56,7 +49,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // 1. Validasi signature_key Midtrans (SHA-512)
     const expectedSig = await sha512Hex(`${orderId}${statusCode}${grossAmount}${midtransServerKey}`);
     if (!timingSafeEqual(expectedSig.toLowerCase(), signatureKey.toLowerCase())) {
       return new Response(JSON.stringify({ error: "Invalid signature" }), {
@@ -65,7 +57,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // 2. Petakan status transaksi Midtrans -> status internal EbookHub
     let newStatus: "pending" | "paid" | "expired" | "failed" = "pending";
     if (transactionStatus === "capture") {
       newStatus = fraudStatus === "challenge" ? "pending" : "paid";
@@ -85,7 +76,6 @@ Deno.serve(async (req: Request) => {
 
     const adminClient = createClient(supabaseUrl, supabaseServiceKey);
 
-    // 3. Ambil order saat ini
     const { data: order, error: fetchErr } = await adminClient
       .from("orders")
       .select("id, status, items, coupon_code")
@@ -99,10 +89,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const wasPaid = order.status === "paid";
-
-    // Jangan downgrade status order yang sudah lunas
-    if (wasPaid) {
+    if (order.status === "paid") {
       return new Response(JSON.stringify({ ok: true, status: "paid", idempotent: true }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
@@ -125,7 +112,6 @@ Deno.serve(async (req: Request) => {
       throw new Error(updateErr.message);
     }
 
-    // 4. Jika baru saja berubah menjadi 'paid', tambah sales produk & used_count kupon
     if (newStatus === "paid") {
       const items = Array.isArray(order.items) ? order.items : [];
       for (const item of items) {
