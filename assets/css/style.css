@@ -1630,26 +1630,114 @@ button {
 
 .payment-methods {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
 }
 
 .pay-option {
-    padding: 8px 10px;
-    border-radius: var(--r-sm);
-    border: 1px solid var(--border-strong);
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 11px;
+    border-radius: var(--r-md);
+    border: 1.5px solid var(--border-strong);
     background: var(--surface);
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--ink-2);
-    text-align: center;
-    transition: all 0.15s ease;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+}
+
+.pay-option:hover {
+    border-color: var(--ink-2);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(24, 24, 23, 0.06);
 }
 
 .pay-option.active {
     border-color: var(--brand);
     background: var(--brand-soft);
-    color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(22, 101, 52, 0.08);
+}
+
+.pay-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.pay-logo-qris {
+    background: #fef2f2;
+    color: #c62828;
+    border: 1px solid #fecaca;
+}
+
+.pay-logo-gopay {
+    background: #e0f7fa;
+    color: #0088a3;
+    border: 1px solid #b2ebf2;
+}
+
+.pay-logo-shopeepay {
+    background: #fff3ed;
+    color: #ee4d2d;
+    border: 1px solid #ffd5c2;
+}
+
+.pay-logo-va {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+}
+
+.pay-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.pay-info strong {
+    font-size: 0.83rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pay-info small {
+    font-size: 0.7rem;
+    color: var(--muted);
+    line-height: 1.25;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pay-check {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    transition: all 0.16s ease;
+}
+
+.pay-option.active .pay-check {
+    border-color: var(--brand);
+    background: var(--brand);
+    box-shadow: inset 0 0 0 3px #fff;
 }
 
 .cart-total-row {
@@ -3438,7 +3526,7 @@ textarea.form-control {
         width: 100%;
     }
     .payment-methods {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
