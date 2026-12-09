@@ -544,7 +544,7 @@
                     <div style="font-size:0.85rem;color:var(--muted);margin-bottom:14px;">
                         <strong style="color:var(--ink);">&#9733; ${Number(p.rating || 5).toFixed(1)}</strong> · ${Number(p.sales || 0).toLocaleString("id-ID")} terjual · Akses Permanen
                     </div>
-                    <p style="font-size:0.92rem;color:var(--ink-2);margin-bottom:18px;line-height:1.65;">${esc(p.description)}</p>
+                    <p class="product-detail-desc">${esc(p.description)}</p>
                     <div style="padding:14px 16px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-sm);margin-bottom:18px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
                         <strong style="font-size:1.45rem;color:var(--ink);">${formatRupiah(p.price)}</strong>
                         ${p.originalPrice > p.price ? `<span class="price-old">${formatRupiah(p.originalPrice)}</span>` : ""}

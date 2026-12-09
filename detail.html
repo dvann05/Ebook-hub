@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Detail Produk | EbookHub</title>
     <link rel="icon" href="favicon.ico">
-    <link rel="stylesheet" href="assets/css/style.css?v=3">
+    <link rel="stylesheet" href="assets/css/style.css?v=6">
 </head>
 <body>
     <header class="navbar">
@@ -106,7 +106,7 @@
                         <span class="section-kicker">${esc(p.category)}</span>
                         <h1 style="font-family:var(--font-serif);font-size:1.85rem;line-height:1.2;margin:6px 0 8px;">${esc(p.title)}</h1>
                         <div style="font-size:0.88rem;color:var(--muted);margin-bottom:14px;">&#9733; ${Number(p.rating || 5).toFixed(1)} · ${Number(p.sales || 0).toLocaleString("id-ID")} terjual</div>
-                        <p style="margin-bottom:18px;">${esc(p.description)}</p>
+                        <p class="product-detail-desc">${esc(p.description)}</p>
                         <div style="padding:14px 16px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-sm);margin-bottom:18px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
                             <strong style="font-size:1.55rem;color:var(--ink);">${formatRupiah(p.price)}</strong>
                             ${p.originalPrice > p.price ? `<span class="price-old">${formatRupiah(p.originalPrice)}</span>` : ""}

@@ -2236,6 +2236,16 @@ textarea.form-control {
     color: var(--muted);
 }
 
+.product-detail-desc {
+    font-size: 0.93rem;
+    color: var(--ink-2);
+    line-height: 1.72;
+    margin-bottom: 18px;
+    white-space: pre-line;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
 /* Toast */
 .toast-container {
     position: fixed;
