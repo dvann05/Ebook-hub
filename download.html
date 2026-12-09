@@ -53,6 +53,7 @@
                 return;
             }
 
+            const safeUrl = window.EbookHubAuth?.sanitizeUrl || (u => u);
             const owned = window.EbookHubAuth?.getOwnedProductIds().has(String(product.id));
             if (owned) {
                 box.innerHTML = `
@@ -63,7 +64,7 @@
                         <div><span>Format</span><strong>${esc(product.format || product.type)}</strong></div>
                         <div><span>Ukuran / Isi</span><strong>${esc(product.pages || product.size)}</strong></div>
                     </div>
-                    <a href="${esc(product.drive || "#")}" target="_blank" rel="noopener" class="btn btn-primary btn-lg">Buka &amp; Unduh File</a>
+                    <a href="${esc(safeUrl(product.drive, true))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg">Buka &amp; Unduh File</a>
                 `;
             } else {
                 box.innerHTML = `

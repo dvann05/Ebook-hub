@@ -35,9 +35,10 @@
         if (!grid) return;
 
         const esc = window.EbookHubAuth?.escapeHtml || (s => s);
+        const safeUrl = window.EbookHubAuth?.sanitizeUrl || (u => u);
         let html = sellPhotoList.map((item, idx) => `
             <div class="photo-slot filled">
-                <img src="${esc(item.preview || item.url)}" alt="Foto produk ${idx + 1}">
+                <img src="${esc(safeUrl(item.preview || item.url, true))}" alt="Foto produk ${idx + 1}">
                 ${idx === 0 ? `<span class="photo-slot-badge">Utama</span>` : `<span class="photo-slot-badge">Foto ${idx + 1}</span>`}
                 <button type="button" class="photo-slot-remove" data-remove-photo="${idx}" aria-label="Hapus foto">&times;</button>
             </div>
@@ -185,6 +186,7 @@
         const ownedLink = isOwned ? window.EbookHubAuth?.getOwnedProductLink(p.id) : null;
         const isSellerVerified = p.sellerVerified !== false;
 
+        const safeUrl = window.EbookHubAuth?.sanitizeUrl || (u => u);
         let actionHtml = "";
         if (isOwnProduct) {
             actionHtml = `
@@ -192,7 +194,7 @@
             `;
         } else if (isOwned) {
             actionHtml = `
-                <a href="${esc(ownedLink || p.drive || "#")}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Akses File</a>
+                <a href="${esc(safeUrl(ownedLink || p.drive, true))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Akses File</a>
             `;
         } else {
             actionHtml = `
@@ -210,7 +212,7 @@
         return `
         <article class="product-card">
             <div class="product-thumb" data-open-detail="${p.id}">
-                <img src="${esc(p.image)}" alt="${esc(p.title)}" loading="lazy">
+                <img src="${esc(safeUrl(p.image, true))}" alt="${esc(p.title)}" loading="lazy">
                 <div class="product-badges">
                     <span class="badge-cat">${esc(p.category)}</span>
                     ${isOwned
@@ -511,7 +513,8 @@
         const isOwned = window.EbookHubAuth?.getOwnedProductIds().has(String(p.id));
         const ownedLink = isOwned ? window.EbookHubAuth?.getOwnedProductLink(p.id) : null;
 
-        const gallery = Array.isArray(p.images) && p.images.length ? p.images : [p.image];
+        const safeUrl = window.EbookHubAuth?.sanitizeUrl || (u => u);
+        const gallery = (Array.isArray(p.images) && p.images.length ? p.images : [p.image]).map(u => safeUrl(u, true));
 
         body.innerHTML = `
             <div class="detail-modal-grid">
@@ -551,7 +554,7 @@
                         ${isOwn
                             ? `<button type="button" class="btn btn-secondary" style="flex:1;" id="detailEditOwnBtn">Edit Produk Ini</button>`
                             : isOwned
-                                ? `<a href="${esc(ownedLink || p.drive || "#")}" target="_blank" rel="noopener" class="btn btn-primary" style="flex:1;">Akses File Produk</a>`
+                                ? `<a href="${esc(safeUrl(ownedLink || p.drive, true))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="flex:1;">Akses File Produk</a>`
                                 : `
                                     <button type="button" class="btn btn-primary" style="flex:1;" id="detailBuyBtn">Beli Sekarang</button>
                                     <button type="button" class="btn btn-secondary" id="detailAddCartBtn">+ Keranjang</button>

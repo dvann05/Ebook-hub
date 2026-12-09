@@ -77,7 +77,8 @@
             const isOwned = window.EbookHubAuth?.getOwnedProductIds().has(String(p.id));
             const ownedLink = isOwned ? window.EbookHubAuth?.getOwnedProductLink(p.id) : null;
 
-            const gallery = Array.isArray(p.images) && p.images.length ? p.images : [p.image];
+            const safeUrl = window.EbookHubAuth?.sanitizeUrl || (u => u);
+            const gallery = (Array.isArray(p.images) && p.images.length ? p.images : [p.image]).map(u => safeUrl(u, true));
 
             box.innerHTML = `
                 <div class="detail-modal-grid">
@@ -114,7 +115,7 @@
                         ${isOwn
                             ? `<a href="index.html#jual-produk" class="btn btn-secondary btn-lg">Kelola di Toko Saya</a>`
                             : isOwned
-                                ? `<a href="${esc(ownedLink || p.drive || "#")}" target="_blank" rel="noopener" class="btn btn-primary btn-lg">Akses File Produk</a>`
+                                ? `<a href="${esc(safeUrl(ownedLink || p.drive, true))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg">Akses File Produk</a>`
                                 : `<button type="button" class="btn btn-primary btn-lg" id="buyDirectBtn">Beli &amp; Akses Instan</button>`
                         }
                     </div>

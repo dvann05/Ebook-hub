@@ -36,6 +36,16 @@
             .replace(/'/g, "&#39;");
     }
 
+    function sanitizeUrl(url, allowRelative = false) {
+        const raw = String(url || "").trim();
+        if (!raw) return "#";
+        if (/^https?:\/\//i.test(raw)) return raw;
+        if (allowRelative && /^(assets\/|downloads\/|blob:)/i.test(raw) && !raw.includes("..")) {
+            return raw;
+        }
+        return "#";
+    }
+
     function ensureToastContainer() {
         let el = document.getElementById("toastContainer");
         if (!el) {
@@ -455,45 +465,37 @@
                         <li>${VERIFIED_ICON_SVG} <span>Kode OTP Email telah dikonfirmasi</span></li>
                     </ul>
                     <p style="font-size:0.8rem;color:var(--muted);margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
-                        Anda dapat langsung menyelesaikan aktivasi penjual di bawah ini, atau admin dapat mengubah kolom <code>seller_status</code> di Supabase menjadi <code>verified</code>.
+                        Demi keamanan marketplace, persetujuan akhir hanya dilakukan oleh Admin EbookHub. Setelah disetujui, klik tombol <strong>Cek Status Terbaru</strong> di bawah ini.
                     </p>
                 </div>
 
                 <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                    <button type="button" class="btn btn-primary" id="svApproveDemoBtn">Aktifkan Akun Penjual Sekarang</button>
+                    <button type="button" class="btn btn-primary" id="svRefreshStatusBtn">Cek Status Terbaru</button>
                     <button type="button" class="btn btn-secondary" id="svEditAgainBtn">Ubah Data Pengajuan</button>
                 </div>
             `;
 
-            body.querySelector("#svApproveDemoBtn")?.addEventListener("click", async () => {
-                const btn = body.querySelector("#svApproveDemoBtn");
+            body.querySelector("#svRefreshStatusBtn")?.addEventListener("click", async () => {
+                const btn = body.querySelector("#svRefreshStatusBtn");
                 btn.disabled = true;
-                btn.textContent = "Memproses...";
-                const { error } = await window.sb
-                    .from("profiles")
-                    .update({
-                        seller_status: "verified",
-                        verified_at: new Date().toISOString()
-                    })
-                    .eq("id", user.id);
+                btn.textContent = "Memeriksa...";
+                const updatedUser = await refreshProfile();
+                btn.disabled = false;
+                btn.textContent = "Cek Status Terbaru";
 
-                if (error) {
-                    showToast("Gagal menyetujui verifikasi: " + error.message, "error");
-                    btn.disabled = false;
-                    btn.textContent = "Aktifkan Akun Penjual Sekarang";
-                    return;
-                }
-
-                await refreshProfile();
-                showToast("Selamat! Akun Anda kini berstatus Penjual Terverifikasi.", "success");
-                if (postVerifyCallback) {
-                    const cb = postVerifyCallback;
-                    postVerifyCallback = null;
-                    closeSellerVerificationModal();
-                    cb();
+                if (updatedUser?.sellerVerification?.status === "verified") {
+                    showToast("Selamat! Akun Anda sudah disetujui sebagai Penjual Terverifikasi.", "success");
+                    if (postVerifyCallback) {
+                        const cb = postVerifyCallback;
+                        postVerifyCallback = null;
+                        closeSellerVerificationModal();
+                        cb();
+                        return;
+                    }
                 } else {
-                    renderSellerVerificationModal();
+                    showToast("Pengajuan Anda masih dalam tahap peninjauan admin.", "info");
                 }
+                renderSellerVerificationModal();
             });
 
             body.querySelector("#svEditAgainBtn")?.addEventListener("click", async () => {
@@ -767,7 +769,7 @@
                             ${(order.items || []).map(item => `
                                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);padding:9px 12px;border-radius:var(--r-xs);border:1px solid var(--border);">
                                     <span style="font-size:0.86rem;font-weight:600;">${escapeHtml(item.title)}</span>
-                                    <a href="${escapeHtml(item.drive || "#")}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Akses File</a>
+                                    <a href="${escapeHtml(sanitizeUrl(item.drive, true))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Akses File</a>
                                 </div>
                             `).join("")}
                         </div>
@@ -1182,6 +1184,7 @@
         getOwnedProductLink,
         showToast,
         escapeHtml,
+        sanitizeUrl,
         VERIFIED_ICON_SVG
     };
 })();
