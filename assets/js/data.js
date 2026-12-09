@@ -358,6 +358,64 @@ async function deleteProductFromSupabase(productId) {
     await fetchProductsFromSupabase();
 }
 
+/* --------------------------------------------------------------------------
+   Product Reviews & Ratings (Supabase — Verified Buyers Only)
+   -------------------------------------------------------------------------- */
+async function fetchProductReviews(productId) {
+    if (!window.sb || !productId) return [];
+    const { data, error } = await window.sb
+        .from("product_reviews")
+        .select("id, product_id, user_id, user_name, rating, comment, created_at, updated_at")
+        .eq("product_id", productId)
+        .order("created_at", { ascending: false });
+
+    if (error) {
+        console.warn("[EbookHub] Gagal memuat ulasan produk:", error.message);
+        return [];
+    }
+    return data || [];
+}
+
+async function saveProductReview({ productId, userId, userName, rating, comment }) {
+    if (!window.sb) throw new Error("Koneksi Supabase belum tersedia.");
+    const cleanRating = Math.min(5, Math.max(1, Math.round(Number(rating || 5))));
+    const cleanComment = String(comment || "").trim().slice(0, 1000);
+
+    const { data, error } = await window.sb
+        .from("product_reviews")
+        .upsert({
+            product_id: productId,
+            user_id: userId,
+            user_name: userName || "Pembeli",
+            rating: cleanRating,
+            comment: cleanComment,
+            updated_at: new Date().toISOString()
+        }, { onConflict: "product_id,user_id" })
+        .select()
+        .single();
+
+    if (error) {
+        throw new Error(error.message);
+    }
+
+    await fetchProductsFromSupabase();
+    return data;
+}
+
+async function deleteProductReview(reviewId) {
+    if (!window.sb) throw new Error("Koneksi Supabase belum tersedia.");
+    const { error } = await window.sb
+        .from("product_reviews")
+        .delete()
+        .eq("id", reviewId);
+
+    if (error) {
+        throw new Error(error.message);
+    }
+
+    await fetchProductsFromSupabase();
+}
+
 function getAllProducts() {
     return PRODUCTS_CACHE;
 }
@@ -406,6 +464,9 @@ window.updateProductInSupabase = updateProductInSupabase;
 window.deleteProductFromSupabase = deleteProductFromSupabase;
 window.getSecureProductFileUrl = getSecureProductFileUrl;
 window.openSecureProductFile = openSecureProductFile;
+window.fetchProductReviews = fetchProductReviews;
+window.saveProductReview = saveProductReview;
+window.deleteProductReview = deleteProductReview;
 
 document.addEventListener("DOMContentLoaded", () => {
     fetchProductsFromSupabase();

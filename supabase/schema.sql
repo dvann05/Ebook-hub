@@ -325,6 +325,91 @@ create policy "Sellers can delete own product file"
     on public.product_files for delete
     using (auth.uid() = seller_id);
 
+-- 3C. Tabel Rating & Ulasan Pembeli Terverifikasi (Hanya Pembeli yang Sudah Membeli)
+create table if not exists public.product_reviews (
+    id uuid primary key default gen_random_uuid(),
+    product_id uuid not null references public.products(id) on delete cascade,
+    user_id uuid not null references auth.users(id) on delete cascade,
+    user_name text not null,
+    rating integer not null check (rating >= 1 and rating <= 5),
+    comment text not null default '' check (char_length(comment) <= 1000),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    unique (product_id, user_id)
+);
+
+create index if not exists idx_product_reviews_product_id on public.product_reviews(product_id);
+
+-- Trigger otomatis memperbarui rata-rata rating di tabel public.products setiap ada ulasan baru/ubah/hapus
+create or replace function public.sync_product_rating()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    target_product_id uuid;
+    avg_rating numeric(2,1);
+begin
+    target_product_id := coalesce(new.product_id, old.product_id);
+    select coalesce(round(avg(rating)::numeric, 1), 5.0)
+      into avg_rating
+      from public.product_reviews
+     where product_id = target_product_id;
+
+    perform set_config('app.bypass_product_integrity', 'on', true);
+    update public.products
+       set rating = avg_rating
+     where id = target_product_id;
+
+    return coalesce(new, old);
+end;
+$$;
+
+drop trigger if exists trg_sync_product_rating on public.product_reviews;
+create trigger trg_sync_product_rating
+    after insert or update or delete on public.product_reviews
+    for each row execute function public.sync_product_rating();
+
+alter table public.product_reviews enable row level security;
+
+drop policy if exists "Anyone can view product reviews" on public.product_reviews;
+create policy "Anyone can view product reviews"
+    on public.product_reviews for select
+    using (true);
+
+drop policy if exists "Verified buyers can insert product reviews" on public.product_reviews;
+create policy "Verified buyers can insert product reviews"
+    on public.product_reviews for insert
+    with check (
+        auth.uid() = user_id
+        and not exists (
+            select 1 from public.products p
+            where p.id = product_reviews.product_id and p.seller_id = auth.uid()
+        )
+        and exists (
+            select 1
+            from public.orders o
+            where o.user_id = auth.uid()
+              and exists (
+                  select 1
+                  from jsonb_array_elements(o.items) elem
+                  where elem->>'id' = product_reviews.product_id::text
+              )
+        )
+    );
+
+drop policy if exists "Buyers can update own reviews" on public.product_reviews;
+create policy "Buyers can update own reviews"
+    on public.product_reviews for update
+    using (auth.uid() = user_id)
+    with check (auth.uid() = user_id);
+
+drop policy if exists "Buyers can delete own reviews" on public.product_reviews;
+create policy "Buyers can delete own reviews"
+    on public.product_reviews for delete
+    using (auth.uid() = user_id);
+
 -- 4. Fungsi RPC untuk menambah jumlah terjual saat checkout berhasil
 create or replace function public.increment_product_sales(product_ids uuid[])
 returns void

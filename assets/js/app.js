@@ -570,6 +570,9 @@
                     </div>
                 </div>
             </div>
+            <div class="detail-reviews-section" id="detailReviewsSection">
+                <div class="review-loading">Memuat ulasan pembeli...</div>
+            </div>
         `;
 
         body.querySelectorAll("[data-thumb-src]").forEach(btn => {
@@ -599,6 +602,157 @@
         });
 
         modal.classList.add("open");
+        loadDetailReviews(p, { user, isOwn, isOwned });
+    }
+
+    function renderStarsHtml(rating) {
+        const val = Math.round(Number(rating || 5));
+        let html = "";
+        for (let i = 1; i <= 5; i++) {
+            html += `<span class="star-char ${i <= val ? "filled" : ""}" aria-hidden="true">&#9733;</span>`;
+        }
+        return `<span class="review-stars" aria-label="Rating ${val} dari 5">${html}</span>`;
+    }
+
+    async function loadDetailReviews(product, ctx) {
+        const section = document.getElementById("detailReviewsSection");
+        if (!section) return;
+        const esc = window.EbookHubAuth?.escapeHtml || (s => s);
+        const { user, isOwn, isOwned } = ctx;
+
+        const reviews = typeof window.fetchProductReviews === "function"
+            ? await window.fetchProductReviews(product.id)
+            : [];
+
+        const myReview = user ? reviews.find(r => r.user_id === user.id) : null;
+        const avg = reviews.length
+            ? (reviews.reduce((sum, r) => sum + Number(r.rating || 5), 0) / reviews.length).toFixed(1)
+            : Number(product.rating || 5).toFixed(1);
+
+        const initialRating = myReview ? Number(myReview.rating) : 5;
+
+        const formHtml = (isOwned && !isOwn && user) ? `
+            <form class="review-form-box" id="detailReviewForm">
+                <div class="review-form-head">
+                    <strong>${myReview ? "Ulasan Anda" : "Tulis Rating & Ulasan"}</strong>
+                    <span class="review-verified-pill">Pembeli Terverifikasi</span>
+                </div>
+                <div class="star-picker" id="detailStarPicker" role="radiogroup" aria-label="Pilih rating 1 sampai 5 bintang">
+                    ${[1, 2, 3, 4, 5].map(n => `
+                        <button type="button" class="star-pick-btn ${n <= initialRating ? "active" : ""}" data-star="${n}" aria-label="${n} bintang">&#9733;</button>
+                    `).join("")}
+                    <span class="star-picker-label" id="detailStarLabel">${initialRating} / 5</span>
+                </div>
+                <textarea id="detailReviewComment" class="form-control" rows="3" maxlength="1000" placeholder="Bagikan pengalaman Anda setelah menggunakan produk digital ini...">${esc(myReview?.comment || "")}</textarea>
+                <div class="form-error" id="detailReviewError"></div>
+                <div class="review-form-actions">
+                    <button type="submit" class="btn btn-primary btn-sm" id="detailReviewSubmitBtn">
+                        ${myReview ? "Perbarui Ulasan" : "Kirim Ulasan"}
+                    </button>
+                    ${myReview ? `<button type="button" class="btn btn-danger-soft" id="detailReviewDeleteBtn">Hapus Ulasan</button>` : ""}
+                </div>
+            </form>
+        ` : (!isOwn ? `
+            <div class="review-locked-note">
+                Hanya pembeli yang sudah membeli produk ini yang dapat memberikan rating &amp; ulasan.
+            </div>
+        ` : "");
+
+        const listHtml = reviews.length
+            ? `<div class="review-list">
+                ${reviews.map(r => {
+                    const initial = (r.user_name || "P").trim().charAt(0).toUpperCase();
+                    const dateText = r.created_at ? new Date(r.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "";
+                    return `
+                    <article class="review-item">
+                        <div class="review-item-head">
+                            <div class="review-author">
+                                <span class="review-avatar">${esc(initial)}</span>
+                                <div>
+                                    <strong>${esc(r.user_name || "Pembeli")}</strong>
+                                    <div class="review-meta-row">
+                                        ${renderStarsHtml(r.rating)}
+                                        <span class="review-date">${esc(dateText)}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="review-verified-pill">Pembeli</span>
+                        </div>
+                        ${r.comment ? `<p class="review-comment">${esc(r.comment)}</p>` : `<p class="review-comment review-comment-empty">Memberikan rating ${Number(r.rating)}/5 tanpa komentar.</p>`}
+                    </article>
+                    `;
+                }).join("")}
+               </div>`
+            : `<p class="review-empty">Belum ada ulasan untuk produk ini.${isOwned && !isOwn ? " Jadilah pembeli pertama yang memberikan ulasan!" : ""}</p>`;
+
+        section.innerHTML = `
+            <div class="review-section-header">
+                <div>
+                    <h3>Ulasan Pembeli</h3>
+                    <div class="review-summary-line">
+                        ${renderStarsHtml(avg)}
+                        <strong>${avg}</strong>
+                        <span>(${reviews.length} ulasan)</span>
+                    </div>
+                </div>
+            </div>
+            ${formHtml}
+            ${listHtml}
+        `;
+
+        // Bind Star Picker & Review Form
+        let selectedRating = initialRating;
+        const starBtns = section.querySelectorAll("[data-star]");
+        const starLabel = section.querySelector("#detailStarLabel");
+
+        const updateStarsUI = val => {
+            selectedRating = val;
+            starBtns.forEach(b => b.classList.toggle("active", Number(b.dataset.star) <= val));
+            if (starLabel) starLabel.textContent = `${val} / 5`;
+        };
+
+        starBtns.forEach(btn => {
+            btn.addEventListener("click", () => updateStarsUI(Number(btn.dataset.star)));
+        });
+
+        section.querySelector("#detailReviewForm")?.addEventListener("submit", async e => {
+            e.preventDefault();
+            const errEl = section.querySelector("#detailReviewError");
+            const submitBtn = section.querySelector("#detailReviewSubmitBtn");
+            const comment = section.querySelector("#detailReviewComment").value.trim();
+            errEl.textContent = "";
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Menyimpan...";
+            try {
+                await window.saveProductReview({
+                    productId: product.id,
+                    userId: user.id,
+                    userName: user.name,
+                    rating: selectedRating,
+                    comment
+                });
+                window.EbookHubAuth?.showToast("Terima kasih! Ulasan Anda berhasil disimpan.", "success");
+                await loadDetailReviews(product, ctx);
+                renderCatalog();
+            } catch (err) {
+                errEl.textContent = "Gagal menyimpan ulasan: " + err.message;
+                submitBtn.disabled = false;
+                submitBtn.textContent = myReview ? "Perbarui Ulasan" : "Kirim Ulasan";
+            }
+        });
+
+        section.querySelector("#detailReviewDeleteBtn")?.addEventListener("click", async () => {
+            if (!myReview || !confirm("Hapus ulasan Anda untuk produk ini?")) return;
+            try {
+                await window.deleteProductReview(myReview.id);
+                window.EbookHubAuth?.showToast("Ulasan Anda telah dihapus.", "info");
+                await loadDetailReviews(product, ctx);
+                renderCatalog();
+            } catch (err) {
+                window.EbookHubAuth?.showToast("Gagal menghapus ulasan: " + err.message, "error");
+            }
+        });
     }
 
     /* ----------------------------------------------------------------------

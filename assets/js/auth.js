@@ -342,6 +342,16 @@
                 </div>
             </div>`);
         }
+
+        if (!document.getElementById("reviewModal")) {
+            document.body.insertAdjacentHTML("beforeend", `
+            <div class="modal-backdrop" id="reviewModal" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
+                <div class="modal-box">
+                    <button type="button" class="modal-close" id="closeReviewModal" aria-label="Tutup">&times;</button>
+                    <div id="reviewModalBody"></div>
+                </div>
+            </div>`);
+        }
     }
 
     /* ----------------------------------------------------------------------
@@ -903,8 +913,11 @@
                         <div style="display:flex;flex-direction:column;gap:6px;">
                             ${(order.items || []).map(item => `
                                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);padding:9px 12px;border-radius:var(--r-xs);border:1px solid var(--border);flex-wrap:wrap;">
-                                    <span style="font-size:0.86rem;font-weight:600;">${escapeHtml(item.title)}</span>
-                                    <button type="button" class="btn btn-primary btn-sm" data-secure-order-file="${escapeHtml(item.id)}" data-legacy-drive="${escapeHtml(item.drive || "")}">Akses File</button>
+                                    <span style="font-size:0.86rem;font-weight:600;flex:1;min-width:140px;">${escapeHtml(item.title)}</span>
+                                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                        <button type="button" class="btn btn-secondary btn-sm" data-open-review-id="${escapeHtml(item.id)}" data-open-review-title="${escapeHtml(item.title)}">&#9733; Beri Ulasan</button>
+                                        <button type="button" class="btn btn-primary btn-sm" data-secure-order-file="${escapeHtml(item.id)}" data-legacy-drive="${escapeHtml(item.drive || "")}">Akses File</button>
+                                    </div>
                                 </div>
                             `).join("")}
                         </div>
@@ -1020,6 +1033,13 @@
             });
         });
 
+        body.querySelectorAll("[data-open-review-id]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.getElementById("accountModal")?.classList.remove("open");
+                openReviewModal(btn.dataset.openReviewId, btn.dataset.openReviewTitle);
+            });
+        });
+
         body.querySelector("#accLogoutBtn")?.addEventListener("click", async () => {
             if (window.sb) await window.sb.auth.signOut();
             document.getElementById("accountModal").classList.remove("open");
@@ -1073,6 +1093,115 @@
     }
 
     /* ----------------------------------------------------------------------
+       Buyer Rating & Review Modal (Dapat dibuka dari menu Pembelian di halaman mana saja)
+    ---------------------------------------------------------------------- */
+    async function openReviewModal(productId, productTitle = "Produk Digital") {
+        const user = getCurrentUser();
+        if (!user) {
+            openAuthModal("login", () => openReviewModal(productId, productTitle));
+            return;
+        }
+        injectModals();
+        bindGlobalEvents();
+        const modal = document.getElementById("reviewModal");
+        const body = document.getElementById("reviewModalBody");
+        if (!modal || !body) return;
+
+        body.innerHTML = `<p style="color:var(--muted);padding:16px 0;">Memuat ulasan Anda...</p>`;
+        modal.classList.add("open");
+
+        let myReview = null;
+        if (typeof window.fetchProductReviews === "function") {
+            const reviews = await window.fetchProductReviews(productId);
+            myReview = reviews.find(r => r.user_id === user.id) || null;
+        }
+
+        let selectedRating = myReview ? Number(myReview.rating) : 5;
+
+        body.innerHTML = `
+            <span class="badge-status badge-verified" style="margin-bottom:8px;">Pembeli Terverifikasi</span>
+            <h3 id="reviewModalTitle" style="font-family:var(--font-serif);font-size:1.4rem;margin-bottom:4px;">${myReview ? "Edit Rating & Ulasan" : "Beri Rating & Ulasan"}</h3>
+            <p style="font-size:0.86rem;color:var(--muted);margin-bottom:16px;">${escapeHtml(productTitle)}</p>
+
+            <form id="modalReviewForm">
+                <div class="form-group">
+                    <label>Penilaian Anda *</label>
+                    <div class="star-picker" id="modalStarPicker" role="radiogroup" aria-label="Pilih rating 1 sampai 5 bintang">
+                        ${[1, 2, 3, 4, 5].map(n => `
+                            <button type="button" class="star-pick-btn ${n <= selectedRating ? "active" : ""}" data-mstar="${n}" aria-label="${n} bintang">&#9733;</button>
+                        `).join("")}
+                        <span class="star-picker-label" id="modalStarLabel">${selectedRating} / 5</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="modalReviewComment">Ulasan (Opsional)</label>
+                    <textarea id="modalReviewComment" class="form-control" rows="4" maxlength="1000" placeholder="Ceritakan kualitas materi, kemudahan akses, atau manfaat produk ini...">${escapeHtml(myReview?.comment || "")}</textarea>
+                </div>
+                <div class="form-error" id="modalReviewError"></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+                    ${myReview ? `<button type="button" class="btn btn-danger-soft" id="modalReviewDeleteBtn" style="margin-right:auto;">Hapus Ulasan</button>` : ""}
+                    <button type="button" class="btn btn-secondary" id="modalReviewCancelBtn">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="modalReviewSubmitBtn">${myReview ? "Simpan Perubahan" : "Kirim Ulasan"}</button>
+                </div>
+            </form>
+        `;
+
+        const starBtns = body.querySelectorAll("[data-mstar]");
+        const starLabel = body.querySelector("#modalStarLabel");
+        starBtns.forEach(btn => {
+            btn.addEventListener("click", () => {
+                selectedRating = Number(btn.dataset.mstar);
+                starBtns.forEach(b => b.classList.toggle("active", Number(b.dataset.mstar) <= selectedRating));
+                if (starLabel) starLabel.textContent = `${selectedRating} / 5`;
+            });
+        });
+
+        body.querySelector("#modalReviewCancelBtn")?.addEventListener("click", () => modal.classList.remove("open"));
+
+        body.querySelector("#modalReviewForm")?.addEventListener("submit", async e => {
+            e.preventDefault();
+            const errEl = body.querySelector("#modalReviewError");
+            const submitBtn = body.querySelector("#modalReviewSubmitBtn");
+            const comment = body.querySelector("#modalReviewComment").value.trim();
+            errEl.textContent = "";
+
+            if (typeof window.saveProductReview !== "function") {
+                errEl.textContent = "Fitur ulasan belum siap dimuat.";
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Menyimpan...";
+            try {
+                await window.saveProductReview({
+                    productId,
+                    userId: user.id,
+                    userName: user.name,
+                    rating: selectedRating,
+                    comment
+                });
+                modal.classList.remove("open");
+                showToast("Terima kasih! Rating & ulasan Anda berhasil disimpan.", "success");
+            } catch (err) {
+                errEl.textContent = "Gagal menyimpan ulasan: " + err.message;
+                submitBtn.disabled = false;
+                submitBtn.textContent = myReview ? "Simpan Perubahan" : "Kirim Ulasan";
+            }
+        });
+
+        body.querySelector("#modalReviewDeleteBtn")?.addEventListener("click", async () => {
+            if (!myReview || !confirm("Hapus ulasan Anda untuk produk ini?")) return;
+            try {
+                await window.deleteProductReview(myReview.id);
+                modal.classList.remove("open");
+                showToast("Ulasan Anda telah dihapus.", "info");
+            } catch (err) {
+                showToast("Gagal menghapus ulasan: " + err.message, "error");
+            }
+        });
+    }
+
+    /* ----------------------------------------------------------------------
        Global Event Binding
     ---------------------------------------------------------------------- */
     let eventsBound = false;
@@ -1096,6 +1225,12 @@
         document.getElementById("closeAccountModal")?.addEventListener("click", () => accModal.classList.remove("open"));
         accModal?.addEventListener("click", e => {
             if (e.target === accModal) accModal.classList.remove("open");
+        });
+
+        const revModal = document.getElementById("reviewModal");
+        document.getElementById("closeReviewModal")?.addEventListener("click", () => revModal.classList.remove("open"));
+        revModal?.addEventListener("click", e => {
+            if (e.target === revModal) revModal.classList.remove("open");
         });
 
         document.addEventListener("keydown", e => {
@@ -1327,6 +1462,7 @@
         openAuthModal,
         openSellerVerificationModal,
         openAccountModal,
+        openReviewModal,
         saveOrder,
         getOrders,
         getOwnedProductIds,
