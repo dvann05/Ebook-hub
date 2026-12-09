@@ -620,6 +620,7 @@
                         <div class="form-group" style="margin-bottom:0;">
                             <label for="svCategory">Kategori Utama Produk *</label>
                             <select id="svCategory" class="form-control" required>
+                                <option value="Semua Kategori">Semua Kategori</option>
                                 <option value="Bisnis">Bisnis</option>
                                 <option value="Produktivitas">Produktivitas</option>
                                 <option value="Worksheet">Worksheet</option>
@@ -641,14 +642,48 @@
                         <div class="form-group">
                             <label for="svBankName">Bank / E-Wallet *</label>
                             <select id="svBankName" class="form-control" required>
-                                <option value="BCA">Bank BCA</option>
-                                <option value="Mandiri">Bank Mandiri</option>
-                                <option value="BRI">Bank BRI</option>
-                                <option value="BNI">Bank BNI</option>
-                                <option value="BSI">Bank BSI</option>
-                                <option value="GoPay">GoPay</option>
-                                <option value="DANA">DANA</option>
-                                <option value="OVO">OVO</option>
+                                <optgroup label="E-Wallet">
+                                    <option value="DANA">DANA</option>
+                                    <option value="GoPay">GoPay</option>
+                                    <option value="OVO">OVO</option>
+                                    <option value="ShopeePay">ShopeePay</option>
+                                    <option value="LinkAja">LinkAja</option>
+                                    <option value="Sakuku">Sakuku</option>
+                                    <option value="DOKU">DOKU</option>
+                                </optgroup>
+                                <optgroup label="Bank Nasional">
+                                    <option value="BCA">Bank BCA</option>
+                                    <option value="Mandiri">Bank Mandiri</option>
+                                    <option value="BRI">Bank BRI</option>
+                                    <option value="BNI">Bank BNI</option>
+                                    <option value="BSI">Bank Syariah Indonesia (BSI)</option>
+                                    <option value="BTN">Bank BTN</option>
+                                    <option value="CIMB Niaga">Bank CIMB Niaga</option>
+                                    <option value="Danamon">Bank Danamon</option>
+                                    <option value="Permata">Bank Permata</option>
+                                    <option value="OCBC">Bank OCBC</option>
+                                    <option value="Maybank">Bank Maybank</option>
+                                    <option value="Mega">Bank Mega</option>
+                                    <option value="Panin">Bank Panin</option>
+                                    <option value="Muamalat">Bank Muamalat</option>
+                                    <option value="Sinarmas">Bank Sinarmas</option>
+                                    <option value="Bank BJB">Bank BJB</option>
+                                    <option value="Bank DKI">Bank DKI</option>
+                                    <option value="Bank Jatim">Bank Jatim</option>
+                                    <option value="Bank Jateng">Bank Jateng</option>
+                                </optgroup>
+                                <optgroup label="Bank Digital">
+                                    <option value="SeaBank">SeaBank</option>
+                                    <option value="Bank Jago">Bank Jago</option>
+                                    <option value="Blu by BCA Digital">Blu by BCA Digital</option>
+                                    <option value="Jenius (BTPN)">Jenius (SMBC / BTPN)</option>
+                                    <option value="Bank Neo Commerce">Bank Neo Commerce (BNC)</option>
+                                    <option value="Allo Bank">Allo Bank</option>
+                                    <option value="Superbank">Superbank</option>
+                                    <option value="LINE Bank">LINE Bank</option>
+                                    <option value="Krom Bank">Krom Bank</option>
+                                    <option value="Hibank">Hibank</option>
+                                </optgroup>
                             </select>
                         </div>
                         <div class="form-group">
@@ -683,6 +718,15 @@
                 <button type="submit" class="btn btn-primary btn-full btn-lg" id="svSubmitBtn">Kirim Pengajuan Verifikasi Penjual</button>
             </form>
         `;
+
+        if (ver.category) {
+            const catEl = body.querySelector("#svCategory");
+            if (catEl && Array.from(catEl.options).some(o => o.value === ver.category)) catEl.value = ver.category;
+        }
+        if (ver.bankName) {
+            const bankEl = body.querySelector("#svBankName");
+            if (bankEl && Array.from(bankEl.options).some(o => o.value === ver.bankName)) bankEl.value = ver.bankName;
+        }
 
         body.querySelector("#svSendOtpBtn")?.addEventListener("click", () => {
             activeOtpCode = String(Math.floor(100000 + Math.random() * 900000));
