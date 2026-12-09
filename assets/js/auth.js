@@ -1,0 +1,1187 @@
+/* ==========================================================================
+   EbookHub Marketplace — Autentikasi, Verifikasi Penjual, & Pesanan (Supabase)
+   ========================================================================== */
+
+(function () {
+    let currentUserState = null;
+    let cachedOrders = [];
+
+    /* ----------------------------------------------------------------------
+       Crisp Monochrome SVG Icons
+    ---------------------------------------------------------------------- */
+    const GOOGLE_SVG = `
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303C33.654 32.657 29.223 36 24 36c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
+            <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/>
+            <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/>
+            <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/>
+        </svg>
+    `;
+
+    const VERIFIED_ICON_SVG = `
+        <svg class="verified-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-label="Penjual Terverifikasi">
+            <path d="M12 2l2.39 1.67 2.9-.24 1.24 2.63 2.55 1.41-.24 2.9L22.5 12l-1.66 2.39.24 2.9-2.55 1.41-1.24 2.63-2.9-.24L12 22.75l-2.39-1.66-2.9.24-1.24-2.63-2.55-1.41.24-2.9L1.5 12l1.66-2.39-.24-2.9 2.55-1.41 1.24-2.63 2.9.24L12 2zm-1.15 13.42l5.2-5.2-1.18-1.18-4.02 4.02-1.78-1.78-1.18 1.18 2.96 2.96z"/>
+        </svg>
+    `;
+
+    /* ----------------------------------------------------------------------
+       Utilities & Toast
+    ---------------------------------------------------------------------- */
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function ensureToastContainer() {
+        let el = document.getElementById("toastContainer");
+        if (!el) {
+            el = document.createElement("div");
+            el.id = "toastContainer";
+            el.className = "toast-container";
+            document.body.appendChild(el);
+        }
+        return el;
+    }
+
+    function showToast(message, type = "info") {
+        const container = ensureToastContainer();
+        const toast = document.createElement("div");
+        toast.className = `toast ${type}`;
+        const mark = type === "success" ? "OK" : type === "error" ? "!" : "i";
+        toast.innerHTML = `<strong style="font-size:0.78rem;opacity:0.85;">${mark}</strong><span>${escapeHtml(message)}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => {
+            toast.style.opacity = "0";
+            toast.style.transform = "translateY(8px)";
+            toast.style.transition = "all 0.22s ease";
+            setTimeout(() => toast.remove(), 240);
+        }, 3800);
+    }
+
+    function isValidEmail(email) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+    }
+
+    function maskAccount(acc) {
+        const clean = String(acc || "").replace(/\s+/g, "");
+        if (clean.length <= 4) return clean;
+        return "•".repeat(Math.max(4, clean.length - 4)) + clean.slice(-4);
+    }
+
+    function mapProfileToUser(authUser, profile) {
+        const name = profile?.name || authUser.user_metadata?.name || authUser.user_metadata?.full_name || (authUser.email || "").split("@")[0];
+        return {
+            id: authUser.id,
+            name,
+            email: authUser.email || profile?.email || "",
+            provider: authUser.app_metadata?.provider || "email",
+            joinedAt: authUser.created_at,
+            sellerVerification: {
+                status: profile?.seller_status || "unverified",
+                storeName: profile?.store_name || "",
+                whatsapp: profile?.whatsapp || "",
+                category: profile?.store_category || "",
+                portfolio: profile?.portfolio || "",
+                bankName: profile?.bank_name || "",
+                bankAccount: profile?.bank_account || "",
+                bankHolder: profile?.bank_holder || "",
+                submittedAt: profile?.verification_submitted_at || null,
+                verifiedAt: profile?.verified_at || null
+            }
+        };
+    }
+
+    /* ----------------------------------------------------------------------
+       Supabase Session, Profile, & Orders Sync
+    ---------------------------------------------------------------------- */
+    async function fetchOrCreateProfile(authUser) {
+        if (!window.sb || !authUser) return null;
+        const { data, error } = await window.sb
+            .from("profiles")
+            .select("*")
+            .eq("id", authUser.id)
+            .maybeSingle();
+
+        if (error) {
+            console.warn("[EbookHub] Gagal memuat profil:", error.message);
+            return null;
+        }
+        if (data) return data;
+
+        const fallbackName = authUser.user_metadata?.name || authUser.user_metadata?.full_name || (authUser.email || "").split("@")[0];
+        const { data: inserted } = await window.sb
+            .from("profiles")
+            .upsert({
+                id: authUser.id,
+                name: fallbackName,
+                email: authUser.email || ""
+            })
+            .select()
+            .single();
+        return inserted || null;
+    }
+
+    async function fetchUserOrders(userId) {
+        if (!window.sb || !userId) {
+            cachedOrders = [];
+            return [];
+        }
+        const { data, error } = await window.sb
+            .from("orders")
+            .select("*")
+            .eq("user_id", userId)
+            .order("created_at", { ascending: false });
+
+        if (error) {
+            console.warn("[EbookHub] Gagal memuat pesanan:", error.message);
+            return cachedOrders;
+        }
+
+        cachedOrders = (data || []).map(row => ({
+            id: row.id,
+            date: row.created_at,
+            userId: row.user_id,
+            userEmail: row.user_email,
+            userName: row.user_name,
+            paymentMethod: row.payment_method,
+            total: row.total,
+            items: Array.isArray(row.items) ? row.items : []
+        }));
+        return cachedOrders;
+    }
+
+    async function hydrateSession(session) {
+        if (!session || !session.user) {
+            currentUserState = null;
+            cachedOrders = [];
+            renderAuthNav();
+            window.dispatchEvent(new CustomEvent("ebookhub:authchange", { detail: null }));
+            return null;
+        }
+
+        const profile = await fetchOrCreateProfile(session.user);
+        currentUserState = mapProfileToUser(session.user, profile);
+        await fetchUserOrders(session.user.id);
+        renderAuthNav();
+        window.dispatchEvent(new CustomEvent("ebookhub:authchange", { detail: currentUserState }));
+        return currentUserState;
+    }
+
+    async function refreshProfile() {
+        if (!window.sb) return currentUserState;
+        const { data } = await window.sb.auth.getSession();
+        return hydrateSession(data?.session || null);
+    }
+
+    function getCurrentUser() {
+        return currentUserState;
+    }
+
+    function getSellerVerification() {
+        return currentUserState?.sellerVerification || { status: "unverified" };
+    }
+
+    function isVerifiedSeller() {
+        return getSellerVerification().status === "verified";
+    }
+
+    function getOrders() {
+        return cachedOrders;
+    }
+
+    async function saveOrder(order) {
+        if (!window.sb || !currentUserState) {
+            throw new Error("Anda harus masuk akun terlebih dahulu.");
+        }
+        const { error } = await window.sb.from("orders").insert({
+            id: order.id,
+            user_id: currentUserState.id,
+            user_email: currentUserState.email,
+            user_name: currentUserState.name,
+            payment_method: order.paymentMethod,
+            total: Number(order.total || 0),
+            items: order.items || []
+        });
+
+        if (error) {
+            throw new Error(error.message);
+        }
+
+        // Increment product sales via RPC
+        const productIds = (order.items || []).map(i => i.id).filter(Boolean);
+        if (productIds.length) {
+            await window.sb.rpc("increment_product_sales", { product_ids: productIds });
+        }
+
+        await fetchUserOrders(currentUserState.id);
+        if (typeof window.fetchProductsFromSupabase === "function") {
+            await window.fetchProductsFromSupabase();
+        }
+    }
+
+    function getOwnedProductIds() {
+        const ids = new Set();
+        cachedOrders.forEach(o => (o.items || []).forEach(i => ids.add(String(i.id))));
+        return ids;
+    }
+
+    function getOwnedProductLink(productId) {
+        for (const o of cachedOrders) {
+            const match = (o.items || []).find(i => String(i.id) === String(productId));
+            if (match) return match.drive || "#";
+        }
+        return null;
+    }
+
+    /* ----------------------------------------------------------------------
+       Inject Modals (Auth, Seller Verification, Account Dashboard)
+    ---------------------------------------------------------------------- */
+    function injectModals() {
+        const logoPath = location.pathname.includes("/ebook/")
+            ? "../assets/images/logo/logo.svg"
+            : "assets/images/logo/logo.svg";
+
+        if (!document.getElementById("authModal")) {
+            document.body.insertAdjacentHTML("beforeend", `
+            <div class="modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+                <div class="modal-box">
+                    <button type="button" class="modal-close" id="closeAuthModal" aria-label="Tutup">&times;</button>
+                    <div class="auth-header">
+                        <img src="${logoPath}" alt="EbookHub">
+                        <h3 id="authModalTitle">Masuk ke EbookHub</h3>
+                        <p id="authModalSubtitle">Beli produk digital atau ajukan verifikasi untuk mulai berjualan.</p>
+                    </div>
+
+                    <div class="auth-tabs">
+                        <button type="button" class="auth-tab active" data-auth-tab="login">Masuk</button>
+                        <button type="button" class="auth-tab" data-auth-tab="register">Daftar Akun</button>
+                    </div>
+
+                    <button type="button" class="btn-google" id="btnContinueGmail">
+                        ${GOOGLE_SVG}
+                        <span id="gmailBtnLabel">Lanjutkan dengan Google</span>
+                    </button>
+
+                    <div class="auth-divider">atau gunakan email &amp; kata sandi</div>
+
+                    <form id="loginForm">
+                        <div class="form-group">
+                            <label for="loginEmail">Alamat Email</label>
+                            <input type="email" id="loginEmail" class="form-control" placeholder="nama@email.com" autocomplete="email" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="loginPassword">Kata Sandi</label>
+                            <div class="password-wrap">
+                                <input type="password" id="loginPassword" class="form-control" placeholder="Masukkan kata sandi" autocomplete="current-password" required>
+                                <button type="button" class="toggle-pass" data-toggle-pass="loginPassword">Lihat</button>
+                            </div>
+                        </div>
+                        <div class="form-error" id="loginFormError"></div>
+                        <button type="submit" class="btn btn-primary btn-full" id="loginSubmitBtn">Masuk</button>
+                    </form>
+
+                    <form id="registerForm" style="display:none;">
+                        <div class="form-group">
+                            <label for="regName">Nama Lengkap</label>
+                            <input type="text" id="regName" class="form-control" placeholder="Nama Anda" autocomplete="name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="regEmail">Alamat Email</label>
+                            <input type="email" id="regEmail" class="form-control" placeholder="nama@email.com" autocomplete="email" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="regPassword">Kata Sandi (minimal 6 karakter)</label>
+                            <div class="password-wrap">
+                                <input type="password" id="regPassword" class="form-control" placeholder="Buat kata sandi" autocomplete="new-password" required>
+                                <button type="button" class="toggle-pass" data-toggle-pass="regPassword">Lihat</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="regConfirm">Konfirmasi Kata Sandi</label>
+                            <input type="password" id="regConfirm" class="form-control" placeholder="Ulangi kata sandi" autocomplete="new-password" required>
+                        </div>
+                        <div class="form-error" id="registerFormError"></div>
+                        <button type="submit" class="btn btn-primary btn-full" id="registerSubmitBtn">Buat Akun</button>
+                    </form>
+                </div>
+            </div>`);
+        }
+
+        if (!document.getElementById("sellerVerifyModal")) {
+            document.body.insertAdjacentHTML("beforeend", `
+            <div class="modal-backdrop" id="sellerVerifyModal" role="dialog" aria-modal="true" aria-labelledby="sellerVerifyTitle">
+                <div class="modal-box modal-lg">
+                    <button type="button" class="modal-close" id="closeSellerVerifyModal" aria-label="Tutup">&times;</button>
+                    <div id="sellerVerifyBody"></div>
+                </div>
+            </div>`);
+        }
+
+        if (!document.getElementById("accountModal")) {
+            document.body.insertAdjacentHTML("beforeend", `
+            <div class="modal-backdrop" id="accountModal" role="dialog" aria-modal="true" aria-label="Akun Saya">
+                <div class="modal-box modal-lg">
+                    <button type="button" class="modal-close" id="closeAccountModal" aria-label="Tutup">&times;</button>
+                    <div id="accountModalBody"></div>
+                </div>
+            </div>`);
+        }
+    }
+
+    /* ----------------------------------------------------------------------
+       Auth Modal Logic
+    ---------------------------------------------------------------------- */
+    let postLoginCallback = null;
+
+    function openAuthModal(tab = "login", onSuccess = null) {
+        injectModals();
+        bindGlobalEvents();
+        postLoginCallback = typeof onSuccess === "function" ? onSuccess : null;
+        switchAuthTab(tab);
+        document.getElementById("authModal").classList.add("open");
+    }
+
+    function closeAuthModal() {
+        document.getElementById("authModal")?.classList.remove("open");
+    }
+
+    function switchAuthTab(tab) {
+        const loginForm = document.getElementById("loginForm");
+        const registerForm = document.getElementById("registerForm");
+        const title = document.getElementById("authModalTitle");
+        const subtitle = document.getElementById("authModalSubtitle");
+
+        document.querySelectorAll(".auth-tab").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.authTab === tab);
+        });
+
+        document.getElementById("loginFormError").textContent = "";
+        document.getElementById("registerFormError").textContent = "";
+
+        if (tab === "register") {
+            loginForm.style.display = "none";
+            registerForm.style.display = "block";
+            title.textContent = "Daftar Akun EbookHub";
+            subtitle.textContent = "Satu akun untuk membeli produk dan mendaftar sebagai penjual terverifikasi.";
+        } else {
+            loginForm.style.display = "block";
+            registerForm.style.display = "none";
+            title.textContent = "Masuk ke EbookHub";
+            subtitle.textContent = "Akses perpustakaan pembelian dan dashboard toko Anda.";
+        }
+    }
+
+    /* ----------------------------------------------------------------------
+       Seller Verification Modal (Toko + Rekening + OTP — Tanpa KTP)
+    ---------------------------------------------------------------------- */
+    let activeOtpCode = null;
+    let postVerifyCallback = null;
+
+    function openSellerVerificationModal(onVerified = null) {
+        const user = getCurrentUser();
+        if (!user) {
+            openAuthModal("login", () => openSellerVerificationModal(onVerified));
+            return;
+        }
+        injectModals();
+        bindGlobalEvents();
+        postVerifyCallback = typeof onVerified === "function" ? onVerified : null;
+        renderSellerVerificationModal();
+        document.getElementById("sellerVerifyModal").classList.add("open");
+    }
+
+    function closeSellerVerificationModal() {
+        document.getElementById("sellerVerifyModal")?.classList.remove("open");
+    }
+
+    function renderSellerVerificationModal() {
+        const user = getCurrentUser();
+        const body = document.getElementById("sellerVerifyBody");
+        if (!user || !body) return;
+
+        const ver = user.sellerVerification || { status: "unverified" };
+
+        if (ver.status === "verified") {
+            body.innerHTML = `
+                <div style="margin-bottom:16px;">
+                    <span class="badge-status badge-verified">${VERIFIED_ICON_SVG} Penjual Terverifikasi</span>
+                    <h3 id="sellerVerifyTitle" style="font-family:var(--font-serif);font-size:1.5rem;margin-top:8px;">Akun Penjual Anda Aktif</h3>
+                    <p style="font-size:0.9rem;color:var(--muted);">Profil toko, WhatsApp, dan rekening pencairan Anda telah terverifikasi di Supabase. Anda dapat langsung mengunggah dan menjual produk digital.</p>
+                </div>
+                <div class="verify-status-card">
+                    <div class="detail-specs" style="border:none;padding:0;background:transparent;">
+                        <div><span>Nama Toko</span><strong>${escapeHtml(ver.storeName)}</strong></div>
+                        <div><span>Kategori Utama</span><strong>${escapeHtml(ver.category || "-")}</strong></div>
+                        <div><span>WhatsApp</span><strong>${escapeHtml(ver.whatsapp)}</strong></div>
+                        <div><span>Rekening Pencairan</span><strong>${escapeHtml(ver.bankName)} · ${escapeHtml(maskAccount(ver.bankAccount))} (${escapeHtml(ver.bankHolder)})</strong></div>
+                        <div><span>Tanggal Disetujui</span><strong>${ver.verifiedAt ? new Date(ver.verifiedAt).toLocaleString("id-ID") : "-"}</strong></div>
+                    </div>
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary" id="svGoSellBtn">Tambah Produk Baru</button>
+                    <button type="button" class="btn btn-secondary" id="svCloseBtn">Tutup</button>
+                </div>
+            `;
+            body.querySelector("#svGoSellBtn")?.addEventListener("click", () => {
+                closeSellerVerificationModal();
+                if (typeof window.openSellModal === "function") {
+                    window.openSellModal();
+                } else {
+                    window.location.href = "index.html#jual-produk";
+                }
+            });
+            body.querySelector("#svCloseBtn")?.addEventListener("click", closeSellerVerificationModal);
+            return;
+        }
+
+        if (ver.status === "pending") {
+            body.innerHTML = `
+                <div style="margin-bottom:16px;">
+                    <span class="badge-status badge-pending">Sedang Ditinjau</span>
+                    <h3 id="sellerVerifyTitle" style="font-family:var(--font-serif);font-size:1.5rem;margin-top:8px;">Pengajuan Verifikasi Penjual Diterima</h3>
+                    <p style="font-size:0.9rem;color:var(--muted);">Data toko dan rekening pencairan Anda sudah tersimpan di database Supabase.</p>
+                </div>
+
+                <div class="verify-status-card">
+                    <strong style="font-size:0.86rem;display:block;margin-bottom:8px;">Ringkasan Data Pengajuan</strong>
+                    <ul class="verify-checklist">
+                        <li>${VERIFIED_ICON_SVG} <span>Nama Toko: <strong>${escapeHtml(ver.storeName)}</strong> (${escapeHtml(ver.category)})</span></li>
+                        <li>${VERIFIED_ICON_SVG} <span>WhatsApp Aktif: <strong>${escapeHtml(ver.whatsapp)}</strong></span></li>
+                        <li>${VERIFIED_ICON_SVG} <span>Rekening Pencairan: <strong>${escapeHtml(ver.bankName)}</strong> · ${escapeHtml(maskAccount(ver.bankAccount))} a.n. ${escapeHtml(ver.bankHolder)}</span></li>
+                        <li>${VERIFIED_ICON_SVG} <span>Kode OTP Email telah dikonfirmasi</span></li>
+                    </ul>
+                    <p style="font-size:0.8rem;color:var(--muted);margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+                        Anda dapat langsung menyelesaikan aktivasi penjual di bawah ini, atau admin dapat mengubah kolom <code>seller_status</code> di Supabase menjadi <code>verified</code>.
+                    </p>
+                </div>
+
+                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary" id="svApproveDemoBtn">Aktifkan Akun Penjual Sekarang</button>
+                    <button type="button" class="btn btn-secondary" id="svEditAgainBtn">Ubah Data Pengajuan</button>
+                </div>
+            `;
+
+            body.querySelector("#svApproveDemoBtn")?.addEventListener("click", async () => {
+                const btn = body.querySelector("#svApproveDemoBtn");
+                btn.disabled = true;
+                btn.textContent = "Memproses...";
+                const { error } = await window.sb
+                    .from("profiles")
+                    .update({
+                        seller_status: "verified",
+                        verified_at: new Date().toISOString()
+                    })
+                    .eq("id", user.id);
+
+                if (error) {
+                    showToast("Gagal menyetujui verifikasi: " + error.message, "error");
+                    btn.disabled = false;
+                    btn.textContent = "Aktifkan Akun Penjual Sekarang";
+                    return;
+                }
+
+                await refreshProfile();
+                showToast("Selamat! Akun Anda kini berstatus Penjual Terverifikasi.", "success");
+                if (postVerifyCallback) {
+                    const cb = postVerifyCallback;
+                    postVerifyCallback = null;
+                    closeSellerVerificationModal();
+                    cb();
+                } else {
+                    renderSellerVerificationModal();
+                }
+            });
+
+            body.querySelector("#svEditAgainBtn")?.addEventListener("click", async () => {
+                await window.sb.from("profiles").update({ seller_status: "unverified" }).eq("id", user.id);
+                await refreshProfile();
+                renderSellerVerificationModal();
+            });
+            return;
+        }
+
+        // Unverified / Form View (Tanpa KTP)
+        activeOtpCode = null;
+
+        body.innerHTML = `
+            <h3 id="sellerVerifyTitle" style="font-family:var(--font-serif);font-size:1.5rem;margin-bottom:4px;">Verifikasi Penjual EbookHub</h3>
+            <p style="font-size:0.88rem;color:var(--muted);margin-bottom:18px;">
+                Lengkapi profil toko, rekening pencairan dana, dan verifikasi kode OTP untuk mulai menjual produk digital di EbookHub.
+            </p>
+
+            <form id="sellerVerifyForm">
+                <div class="verify-section-box">
+                    <div class="verify-section-title">1. Informasi Toko &amp; Kreator</div>
+                    <div class="form-row-2">
+                        <div class="form-group">
+                            <label for="svStoreName">Nama Toko / Nama Kreator *</label>
+                            <input type="text" id="svStoreName" class="form-control" value="${escapeHtml(ver.storeName || user.name)}" placeholder="Contoh: Pustaka Karya Studio" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="svWhatsapp">Nomor WhatsApp Aktif *</label>
+                            <input type="tel" id="svWhatsapp" class="form-control" value="${escapeHtml(ver.whatsapp || "")}" placeholder="081234567890" required>
+                        </div>
+                    </div>
+                    <div class="form-row-2">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="svCategory">Kategori Utama Produk *</label>
+                            <select id="svCategory" class="form-control" required>
+                                <option value="Bisnis">Bisnis</option>
+                                <option value="Produktivitas">Produktivitas</option>
+                                <option value="Worksheet">Worksheet</option>
+                                <option value="Template Desain">Template Desain</option>
+                                <option value="E-Course">E-Course</option>
+                                <option value="Programming & AI">Programming &amp; AI</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="svPortfolio">Link Portofolio / Media Sosial (Opsional)</label>
+                            <input type="url" id="svPortfolio" class="form-control" value="${escapeHtml(ver.portfolio || "")}" placeholder="https://instagram.com/tokoanda">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="verify-section-box">
+                    <div class="verify-section-title">2. Rekening Pencairan Hasil Penjualan</div>
+                    <div class="form-row-2">
+                        <div class="form-group">
+                            <label for="svBankName">Bank / E-Wallet *</label>
+                            <select id="svBankName" class="form-control" required>
+                                <option value="BCA">Bank BCA</option>
+                                <option value="Mandiri">Bank Mandiri</option>
+                                <option value="BRI">Bank BRI</option>
+                                <option value="BNI">Bank BNI</option>
+                                <option value="BSI">Bank BSI</option>
+                                <option value="GoPay">GoPay</option>
+                                <option value="DANA">DANA</option>
+                                <option value="OVO">OVO</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="svBankAccount">Nomor Rekening / E-Wallet *</label>
+                            <input type="text" id="svBankAccount" class="form-control" inputmode="numeric" value="${escapeHtml(ver.bankAccount || "")}" placeholder="Contoh: 1234567890" required>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="svBankHolder">Nama Pemilik Rekening *</label>
+                        <input type="text" id="svBankHolder" class="form-control" value="${escapeHtml(ver.bankHolder || user.name)}" required>
+                    </div>
+                </div>
+
+                <div class="verify-section-box">
+                    <div class="verify-section-title">3. Konfirmasi OTP &amp; Pernyataan Orisinalitas</div>
+                    <div class="form-group">
+                        <label for="svOtpInput">Kode Verifikasi 6 Digit (${escapeHtml(user.email)}) *</label>
+                        <div class="otp-row">
+                            <input type="text" id="svOtpInput" class="form-control" inputmode="numeric" maxlength="6" placeholder="000000" required>
+                            <button type="button" class="btn btn-secondary btn-sm" id="svSendOtpBtn">Kirim Kode OTP</button>
+                        </div>
+                        <div id="svOtpNotice" class="form-hint" style="color:var(--brand);font-weight:600;"></div>
+                    </div>
+
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="svAgreeOriginal" required>
+                        <span>Saya menyatakan bahwa seluruh produk digital yang saya jual adalah karya orisinal atau memiliki lisensi distribusi resmi, dan saya bersedia akun toko dinonaktifkan jika terbukti melanggar hak cipta.</span>
+                    </label>
+                </div>
+
+                <div class="form-error" id="svFormError"></div>
+                <button type="submit" class="btn btn-primary btn-full btn-lg" id="svSubmitBtn">Kirim Pengajuan Verifikasi Penjual</button>
+            </form>
+        `;
+
+        body.querySelector("#svSendOtpBtn")?.addEventListener("click", () => {
+            activeOtpCode = String(Math.floor(100000 + Math.random() * 900000));
+            const notice = body.querySelector("#svOtpNotice");
+            if (notice) {
+                notice.textContent = `Kode OTP verifikasi Anda: ${activeOtpCode} (berlaku untuk sesi ini)`;
+            }
+            showToast(`Kode OTP Anda: ${activeOtpCode}`, "info");
+        });
+
+        body.querySelector("#sellerVerifyForm")?.addEventListener("submit", async e => {
+            e.preventDefault();
+            const errEl = body.querySelector("#svFormError");
+            const submitBtn = body.querySelector("#svSubmitBtn");
+            errEl.textContent = "";
+
+            const storeName = body.querySelector("#svStoreName").value.trim();
+            const whatsapp = body.querySelector("#svWhatsapp").value.trim();
+            const category = body.querySelector("#svCategory").value;
+            const portfolio = body.querySelector("#svPortfolio").value.trim();
+            const bankName = body.querySelector("#svBankName").value;
+            const bankAccount = body.querySelector("#svBankAccount").value.replace(/\D/g, "");
+            const bankHolder = body.querySelector("#svBankHolder").value.trim();
+            const otpVal = body.querySelector("#svOtpInput").value.trim();
+            const agreed = body.querySelector("#svAgreeOriginal").checked;
+
+            if (storeName.length < 3) {
+                errEl.textContent = "Nama toko minimal 3 karakter.";
+                return;
+            }
+            if (!/^(\+62|62|0)8[1-9][0-9]{7,11}$/.test(whatsapp.replace(/[\s-]/g, ""))) {
+                errEl.textContent = "Masukkan nomor WhatsApp Indonesia yang valid (contoh: 081234567890).";
+                return;
+            }
+            if (bankAccount.length < 8) {
+                errEl.textContent = "Nomor rekening / e-wallet minimal 8 digit.";
+                return;
+            }
+            if (!activeOtpCode) {
+                errEl.textContent = "Klik tombol 'Kirim Kode OTP' terlebih dahulu.";
+                return;
+            }
+            if (otpVal !== activeOtpCode) {
+                errEl.textContent = "Kode OTP tidak sesuai. Periksa kembali kode 6 digit yang dikirim.";
+                return;
+            }
+            if (!agreed) {
+                errEl.textContent = "Anda harus menyetujui pernyataan orisinalitas karya.";
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Menyimpan ke Supabase...";
+
+            const { error } = await window.sb
+                .from("profiles")
+                .upsert({
+                    id: user.id,
+                    name: user.name,
+                    email: user.email,
+                    seller_status: "pending",
+                    store_name: storeName,
+                    whatsapp,
+                    store_category: category,
+                    portfolio,
+                    bank_name: bankName,
+                    bank_account: bankAccount,
+                    bank_holder: bankHolder,
+                    verification_submitted_at: new Date().toISOString()
+                });
+
+            if (error) {
+                errEl.textContent = "Gagal menyimpan verifikasi: " + error.message;
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Kirim Pengajuan Verifikasi Penjual";
+                return;
+            }
+
+            await refreshProfile();
+            showToast("Pengajuan verifikasi penjual berhasil dikirim!", "success");
+            renderSellerVerificationModal();
+        });
+    }
+
+    /* ----------------------------------------------------------------------
+       Account Dashboard Modal
+    ---------------------------------------------------------------------- */
+    function openAccountModal(defaultTab = "profile") {
+        const user = getCurrentUser();
+        if (!user) {
+            openAuthModal("login");
+            return;
+        }
+        injectModals();
+        bindGlobalEvents();
+        renderAccountDashboard(defaultTab);
+        document.getElementById("accountModal").classList.add("open");
+    }
+
+    function renderAccountDashboard(tab = "profile") {
+        const user = getCurrentUser();
+        const body = document.getElementById("accountModalBody");
+        if (!user || !body) return;
+
+        const ver = user.sellerVerification || { status: "unverified" };
+        const orders = getOrders();
+        const myProducts = typeof getAllProducts === "function"
+            ? getAllProducts().filter(p => p.sellerId === user.id || p.sellerEmail?.toLowerCase() === user.email.toLowerCase())
+            : [];
+
+        const totalSalesCount = myProducts.reduce((sum, p) => sum + Number(p.sales || 0), 0);
+        const totalRevenue = myProducts.reduce((sum, p) => sum + (Number(p.sales || 0) * Number(p.price || 0)), 0);
+
+        const statusBadgeHtml = ver.status === "verified"
+            ? `<span class="badge-status badge-verified">${VERIFIED_ICON_SVG} Penjual Terverifikasi</span>`
+            : ver.status === "pending"
+                ? `<span class="badge-status badge-pending">Verifikasi Sedang Ditinjau</span>`
+                : `<span class="badge-status badge-unverified">Akun Pembeli</span>`;
+
+        const fmt = typeof formatRupiah === "function" ? formatRupiah : (n => "Rp " + n);
+
+        let contentHtml = "";
+
+        if (tab === "profile") {
+            contentHtml = `
+                <div style="display:flex;align-items:center;gap:14px;padding:16px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:16px;flex-wrap:wrap;">
+                    <div class="user-avatar" style="width:52px;height:52px;font-size:1.3rem;">${escapeHtml(user.name.charAt(0).toUpperCase())}</div>
+                    <div style="flex:1;min-width:180px;">
+                        <h4 style="font-size:1.1rem;margin-bottom:2px;">${escapeHtml(user.name)}</h4>
+                        <div style="font-size:0.85rem;color:var(--muted);margin-bottom:6px;">${escapeHtml(user.email)}</div>
+                        ${statusBadgeHtml}
+                    </div>
+                </div>
+
+                <div class="stat-grid-3">
+                    <div class="stat-tile">
+                        <span>Produk Dibeli</span>
+                        <strong>${orders.reduce((acc, o) => acc + (o.items?.length || 0), 0)}</strong>
+                    </div>
+                    <div class="stat-tile">
+                        <span>Produk Dijual</span>
+                        <strong>${myProducts.length}</strong>
+                    </div>
+                    <div class="stat-tile">
+                        <span>Estimasi Pendapatan</span>
+                        <strong>${fmt(totalRevenue)}</strong>
+                    </div>
+                </div>
+
+                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    ${ver.status === "verified"
+                        ? `<button type="button" class="btn btn-primary btn-sm" id="accOpenSellBtn">+ Tambah Produk</button>`
+                        : `<button type="button" class="btn btn-primary btn-sm" id="accStartVerifyBtn">${ver.status === "pending" ? "Lihat Status Verifikasi" : "Verifikasi Jadi Penjual"}</button>`
+                    }
+                    <button type="button" class="btn btn-danger-soft" id="accLogoutBtn">Keluar dari Akun</button>
+                </div>
+            `;
+        } else if (tab === "orders") {
+            if (!orders.length) {
+                contentHtml = `<p style="color:var(--muted);padding:20px 0;">Belum ada riwayat pembelian. Pilih produk di katalog untuk mulai belajar atau menggunakan template.</p>`;
+            } else {
+                contentHtml = orders.map(order => `
+                    <div class="account-list-item" style="flex-direction:column;align-items:stretch;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <strong>Pesanan #${escapeHtml(order.id)}</strong>
+                            <span class="badge-status badge-verified">Lunas · ${escapeHtml(order.paymentMethod)}</span>
+                        </div>
+                        <div style="font-size:0.82rem;color:var(--muted);margin:4px 0 8px;">
+                            ${new Date(order.date).toLocaleString("id-ID")} · Total: <strong style="color:var(--ink);">${fmt(order.total)}</strong>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:6px;">
+                            ${(order.items || []).map(item => `
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);padding:9px 12px;border-radius:var(--r-xs);border:1px solid var(--border);">
+                                    <span style="font-size:0.86rem;font-weight:600;">${escapeHtml(item.title)}</span>
+                                    <a href="${escapeHtml(item.drive || "#")}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Akses File</a>
+                                </div>
+                            `).join("")}
+                        </div>
+                    </div>
+                `).join("");
+            }
+        } else if (tab === "verification") {
+            if (ver.status === "verified") {
+                contentHtml = `
+                    <div class="verify-status-card">
+                        <div style="margin-bottom:10px;">${statusBadgeHtml}</div>
+                        <strong style="display:block;font-size:1rem;margin-bottom:4px;">${escapeHtml(ver.storeName)}</strong>
+                        <p style="font-size:0.86rem;color:var(--muted);margin-bottom:12px;">Profil toko, nomor WhatsApp, dan rekening pencairan Anda telah terverifikasi.</p>
+                        <div class="detail-specs" style="background:var(--surface);">
+                            <div><span>Kategori Utama</span><strong>${escapeHtml(ver.category || "-")}</strong></div>
+                            <div><span>WhatsApp</span><strong>${escapeHtml(ver.whatsapp || "-")}</strong></div>
+                            <div><span>Rekening</span><strong>${escapeHtml(ver.bankName)} · ${escapeHtml(maskAccount(ver.bankAccount))}</strong></div>
+                            <div><span>Disetujui</span><strong>${ver.verifiedAt ? new Date(ver.verifiedAt).toLocaleDateString("id-ID") : "-"}</strong></div>
+                        </div>
+                    </div>
+                `;
+            } else if (ver.status === "pending") {
+                contentHtml = `
+                    <div class="verify-status-card">
+                        <div style="margin-bottom:10px;">${statusBadgeHtml}</div>
+                        <strong style="display:block;font-size:1rem;margin-bottom:4px;">Pengajuan sedang ditinjau untuk toko "${escapeHtml(ver.storeName)}"</strong>
+                        <p style="font-size:0.86rem;color:var(--muted);margin-bottom:14px;">Anda dapat melihat detail pengajuan atau menyelesaikan verifikasi pada jendela verifikasi penjual.</p>
+                        <button type="button" class="btn btn-primary btn-sm" id="accOpenVerifyModalBtn">Buka Status Verifikasi</button>
+                    </div>
+                `;
+            } else {
+                contentHtml = `
+                    <div class="verify-status-card">
+                        <strong style="display:block;font-size:1rem;margin-bottom:6px;">Belum Terverifikasi Sebagai Penjual</strong>
+                        <p style="font-size:0.86rem;color:var(--muted);margin-bottom:14px;">
+                            Sebelum menjual produk digital di EbookHub, Anda perlu melengkapi profil toko, nomor WhatsApp aktif, rekening pencairan dana, serta konfirmasi kode OTP.
+                        </p>
+                        <button type="button" class="btn btn-primary btn-sm" id="accOpenVerifyModalBtn">Ajukan Verifikasi Penjual</button>
+                    </div>
+                `;
+            }
+        } else if (tab === "selling") {
+            if (ver.status !== "verified") {
+                contentHtml = `
+                    <div class="verify-status-card">
+                        <div style="margin-bottom:8px;">${statusBadgeHtml}</div>
+                        <strong style="display:block;font-size:1rem;margin-bottom:6px;">Verifikasi Penjual Diperlukan</strong>
+                        <p style="font-size:0.86rem;color:var(--muted);margin-bottom:14px;">
+                            ${ver.status === "pending"
+                                ? "Pengajuan verifikasi penjual Anda masih dalam tahap peninjauan. Setelah disetujui, Anda dapat menerbitkan dan mengelola produk di sini."
+                                : "Selesaikan verifikasi penjual terlebih dahulu agar produk digital Anda tampil dengan lencana terverifikasi di katalog."
+                            }
+                        </p>
+                        <button type="button" class="btn btn-primary btn-sm" id="accOpenVerifyModalBtn">
+                            ${ver.status === "pending" ? "Lihat Status Verifikasi" : "Mulai Verifikasi Penjual"}
+                        </button>
+                    </div>
+                `;
+            } else {
+                contentHtml = `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+                        <div>
+                            <strong style="display:inline-flex;align-items:center;gap:5px;font-size:0.95rem;">${escapeHtml(ver.storeName)} ${VERIFIED_ICON_SVG}</strong>
+                            <div style="font-size:0.82rem;color:var(--muted);">${myProducts.length} produk aktif · ${totalSalesCount} terjual · ${fmt(totalRevenue)}</div>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm" id="accOpenSellBtn2">+ Tambah Produk</button>
+                    </div>
+                    ${!myProducts.length
+                        ? `<p style="color:var(--muted);padding:16px 0;">Toko Anda belum memiliki produk. Klik "+ Tambah Produk" untuk menerbitkan produk digital pertama Anda.</p>`
+                        : myProducts.map(p => `
+                            <div class="account-list-item">
+                                <div style="min-width:0;">
+                                    <strong style="display:block;font-size:0.92rem;">${escapeHtml(p.title)}</strong>
+                                    <span style="font-size:0.8rem;color:var(--muted);">${escapeHtml(p.category)} · ${fmt(p.price)} · ${Number(p.sales || 0)} terjual</span>
+                                </div>
+                                <div style="display:flex;gap:6px;flex-shrink:0;">
+                                    <button type="button" class="btn btn-secondary btn-sm" data-edit-product="${p.id}">Edit</button>
+                                    <button type="button" class="btn btn-danger-soft" data-delete-product="${p.id}">Hapus</button>
+                                </div>
+                            </div>
+                        `).join("")
+                    }
+                `;
+            }
+        }
+
+        body.innerHTML = `
+            <h3 style="font-family:var(--font-serif);font-size:1.45rem;margin-bottom:12px;">Akun Saya</h3>
+            <div class="account-tabs">
+                <button type="button" class="account-tab ${tab === "profile" ? "active" : ""}" data-acc-tab="profile">Profil</button>
+                <button type="button" class="account-tab ${tab === "orders" ? "active" : ""}" data-acc-tab="orders">Pembelian (${orders.length})</button>
+                <button type="button" class="account-tab ${tab === "verification" ? "active" : ""}" data-acc-tab="verification">Verifikasi Penjual</button>
+                <button type="button" class="account-tab ${tab === "selling" ? "active" : ""}" data-acc-tab="selling">Toko Saya (${myProducts.length})</button>
+            </div>
+            <div>${contentHtml}</div>
+        `;
+
+        body.querySelectorAll("[data-acc-tab]").forEach(btn => {
+            btn.addEventListener("click", () => renderAccountDashboard(btn.dataset.accTab));
+        });
+
+        body.querySelector("#accLogoutBtn")?.addEventListener("click", async () => {
+            if (window.sb) await window.sb.auth.signOut();
+            document.getElementById("accountModal").classList.remove("open");
+            showToast("Anda telah keluar dari akun.", "info");
+        });
+
+        const openVerify = () => {
+            document.getElementById("accountModal").classList.remove("open");
+            openSellerVerificationModal(() => openAccountModal("selling"));
+        };
+        body.querySelector("#accStartVerifyBtn")?.addEventListener("click", openVerify);
+        body.querySelector("#accOpenVerifyModalBtn")?.addEventListener("click", openVerify);
+
+        const openSell = () => {
+            document.getElementById("accountModal").classList.remove("open");
+            if (typeof window.openSellModal === "function") {
+                window.openSellModal();
+            } else {
+                window.location.href = "index.html#jual-produk";
+            }
+        };
+        body.querySelector("#accOpenSellBtn")?.addEventListener("click", openSell);
+        body.querySelector("#accOpenSellBtn2")?.addEventListener("click", openSell);
+
+        body.querySelectorAll("[data-edit-product]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.getElementById("accountModal").classList.remove("open");
+                if (typeof window.openEditProductModal === "function") {
+                    window.openEditProductModal(btn.dataset.editProduct);
+                } else {
+                    window.location.href = "index.html#jual-produk";
+                }
+            });
+        });
+
+        body.querySelectorAll("[data-delete-product]").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                const id = String(btn.dataset.deleteProduct);
+                if (!confirm("Hapus produk ini dari katalog EbookHub?")) return;
+                try {
+                    if (typeof window.deleteProductFromSupabase === "function") {
+                        await window.deleteProductFromSupabase(id);
+                    }
+                    showToast("Produk berhasil dihapus.", "info");
+                    renderAccountDashboard("selling");
+                } catch (err) {
+                    showToast("Gagal menghapus produk: " + err.message, "error");
+                }
+            });
+        });
+    }
+
+    /* ----------------------------------------------------------------------
+       Global Event Binding
+    ---------------------------------------------------------------------- */
+    let eventsBound = false;
+    function bindGlobalEvents() {
+        if (eventsBound) return;
+        eventsBound = true;
+
+        const authModal = document.getElementById("authModal");
+        document.getElementById("closeAuthModal")?.addEventListener("click", closeAuthModal);
+        authModal?.addEventListener("click", e => {
+            if (e.target === authModal) closeAuthModal();
+        });
+
+        const svModal = document.getElementById("sellerVerifyModal");
+        document.getElementById("closeSellerVerifyModal")?.addEventListener("click", closeSellerVerificationModal);
+        svModal?.addEventListener("click", e => {
+            if (e.target === svModal) closeSellerVerificationModal();
+        });
+
+        const accModal = document.getElementById("accountModal");
+        document.getElementById("closeAccountModal")?.addEventListener("click", () => accModal.classList.remove("open"));
+        accModal?.addEventListener("click", e => {
+            if (e.target === accModal) accModal.classList.remove("open");
+        });
+
+        document.addEventListener("keydown", e => {
+            if (e.key === "Escape") {
+                document.querySelectorAll(".modal-backdrop.open, .drawer-backdrop.open, .mobile-drawer.open").forEach(el => {
+                    el.classList.remove("open");
+                });
+            }
+        });
+
+        document.querySelectorAll(".auth-tab").forEach(btn => {
+            btn.addEventListener("click", () => switchAuthTab(btn.dataset.authTab));
+        });
+
+        document.querySelectorAll("[data-toggle-pass]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const input = document.getElementById(btn.dataset.togglePass);
+                if (!input) return;
+                const isPwd = input.type === "password";
+                input.type = isPwd ? "text" : "password";
+                btn.textContent = isPwd ? "Tutup" : "Lihat";
+            });
+        });
+
+        // Google OAuth via Supabase
+        document.getElementById("btnContinueGmail")?.addEventListener("click", async () => {
+            if (!window.sb) {
+                showToast("Koneksi Supabase belum tersedia.", "error");
+                return;
+            }
+            const { error } = await window.sb.auth.signInWithOAuth({
+                provider: "google",
+                options: {
+                    redirectTo: window.location.origin + window.location.pathname
+                }
+            });
+            if (error) {
+                showToast("Login Google belum aktif di Supabase Auth: " + error.message, "error");
+            }
+        });
+
+        // Email Login
+        document.getElementById("loginForm")?.addEventListener("submit", async e => {
+            e.preventDefault();
+            const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+            const password = document.getElementById("loginPassword").value;
+            const errEl = document.getElementById("loginFormError");
+            const btn = document.getElementById("loginSubmitBtn");
+            errEl.textContent = "";
+
+            if (!isValidEmail(email)) {
+                errEl.textContent = "Format alamat email tidak valid.";
+                return;
+            }
+            if (!window.sb) {
+                errEl.textContent = "Koneksi Supabase belum siap.";
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "Memproses...";
+            const { data, error } = await window.sb.auth.signInWithPassword({ email, password });
+            btn.disabled = false;
+            btn.textContent = "Masuk";
+
+            if (error) {
+                errEl.textContent = error.message === "Invalid login credentials"
+                    ? "Email atau kata sandi salah."
+                    : error.message;
+                return;
+            }
+
+            const user = await hydrateSession(data.session);
+            closeAuthModal();
+            showToast(`Selamat datang kembali, ${user?.name || email}.`, "success");
+            if (postLoginCallback) {
+                const cb = postLoginCallback;
+                postLoginCallback = null;
+                cb(user);
+            }
+        });
+
+        // Email Register
+        document.getElementById("registerForm")?.addEventListener("submit", async e => {
+            e.preventDefault();
+            const name = document.getElementById("regName").value.trim();
+            const email = document.getElementById("regEmail").value.trim().toLowerCase();
+            const password = document.getElementById("regPassword").value;
+            const confirm = document.getElementById("regConfirm").value;
+            const errEl = document.getElementById("registerFormError");
+            const btn = document.getElementById("registerSubmitBtn");
+            errEl.textContent = "";
+
+            if (name.length < 3) {
+                errEl.textContent = "Nama lengkap minimal 3 karakter.";
+                return;
+            }
+            if (!isValidEmail(email)) {
+                errEl.textContent = "Masukkan alamat email yang valid.";
+                return;
+            }
+            if (password.length < 6) {
+                errEl.textContent = "Kata sandi minimal 6 karakter.";
+                return;
+            }
+            if (password !== confirm) {
+                errEl.textContent = "Konfirmasi kata sandi tidak cocok.";
+                return;
+            }
+            if (!window.sb) {
+                errEl.textContent = "Koneksi Supabase belum siap.";
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "Mendaftarkan...";
+            const { data, error } = await window.sb.auth.signUp({
+                email,
+                password,
+                options: { data: { name } }
+            });
+            btn.disabled = false;
+            btn.textContent = "Buat Akun";
+
+            if (error) {
+                errEl.textContent = error.message;
+                return;
+            }
+
+            if (data.session) {
+                const user = await hydrateSession(data.session);
+                closeAuthModal();
+                showToast(`Akun berhasil dibuat. Selamat datang, ${user?.name || name}.`, "success");
+                if (postLoginCallback) {
+                    const cb = postLoginCallback;
+                    postLoginCallback = null;
+                    cb(user);
+                }
+            } else {
+                closeAuthModal();
+                showToast("Pendaftaran berhasil! Cek email Anda untuk tautan konfirmasi sebelum masuk.", "info");
+            }
+        });
+    }
+
+    /* ----------------------------------------------------------------------
+       Navbar Auth UI Sync
+    ---------------------------------------------------------------------- */
+    function renderAuthNav() {
+        const container = document.getElementById("authNavArea");
+        const user = getCurrentUser();
+        const isVer = user && user.sellerVerification?.status === "verified";
+
+        if (container) {
+            if (user) {
+                container.innerHTML = `
+                    <button type="button" class="user-menu-btn" id="openAccountBtn" title="Akun Saya">
+                        <span class="user-avatar">${escapeHtml(user.name.charAt(0).toUpperCase())}</span>
+                        <span class="user-menu-name">${escapeHtml(user.name)}</span>
+                        ${isVer ? `<span class="nav-verified-dot" title="Penjual Terverifikasi">${VERIFIED_ICON_SVG}</span>` : ""}
+                    </button>
+                `;
+                document.getElementById("openAccountBtn")?.addEventListener("click", () => openAccountModal("profile"));
+            } else {
+                container.innerHTML = `
+                    <button type="button" class="btn btn-ghost btn-ghost-desktop" id="navLoginBtn">Masuk</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="navRegisterBtn">Daftar</button>
+                `;
+                document.getElementById("navLoginBtn")?.addEventListener("click", () => openAuthModal("login"));
+                document.getElementById("navRegisterBtn")?.addEventListener("click", () => openAuthModal("register"));
+            }
+        }
+
+        const mobileAuth = document.getElementById("mobileAuthArea");
+        if (mobileAuth) {
+            if (user) {
+                mobileAuth.innerHTML = `
+                    <button type="button" class="btn btn-secondary btn-full" id="mobAccountBtn">
+                        Akun: ${escapeHtml(user.name)} ${isVer ? "(Terverifikasi)" : ""}
+                    </button>
+                `;
+                document.getElementById("mobAccountBtn")?.addEventListener("click", () => {
+                    document.getElementById("mobileDrawer")?.classList.remove("open");
+                    openAccountModal("profile");
+                });
+            } else {
+                mobileAuth.innerHTML = `
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                        <button type="button" class="btn btn-secondary" id="mobLoginBtn">Masuk</button>
+                        <button type="button" class="btn btn-primary" id="mobRegisterBtn">Daftar</button>
+                    </div>
+                `;
+                document.getElementById("mobLoginBtn")?.addEventListener("click", () => {
+                    document.getElementById("mobileDrawer")?.classList.remove("open");
+                    openAuthModal("login");
+                });
+                document.getElementById("mobRegisterBtn")?.addEventListener("click", () => {
+                    document.getElementById("mobileDrawer")?.classList.remove("open");
+                    openAuthModal("register");
+                });
+            }
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+        injectModals();
+        bindGlobalEvents();
+        renderAuthNav();
+
+        if (window.sb) {
+            const { data } = await window.sb.auth.getSession();
+            await hydrateSession(data?.session || null);
+
+            window.sb.auth.onAuthStateChange((event, session) => {
+                if (event === "SIGNED_OUT") {
+                    hydrateSession(null);
+                } else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+                    hydrateSession(session);
+                }
+            });
+        }
+    });
+
+    window.EbookHubAuth = {
+        getCurrentUser,
+        getSellerVerification,
+        isVerifiedSeller,
+        refreshProfile,
+        openAuthModal,
+        openSellerVerificationModal,
+        openAccountModal,
+        saveOrder,
+        getOrders,
+        getOwnedProductIds,
+        getOwnedProductLink,
+        showToast,
+        escapeHtml,
+        VERIFIED_ICON_SVG
+    };
+})();

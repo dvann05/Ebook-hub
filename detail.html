@@ -1,158 +1,168 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-SY6HKRF447"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-SY6HKRF447');
-</script>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>Detail Ebook | EbookHub</title>
-
-<link rel="stylesheet" href="assets/css/style.css">
-
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detail Produk | EbookHub</title>
+    <link rel="icon" href="favicon.ico">
+    <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-
-<!-- Header -->
-
-<header class="header">
-
-<div class="container">
-
-<div class="logo">
-📚 EbookHub
-</div>
-
-<form class="search-box">
-
-<input type="text" placeholder="Cari ebook...">
-
-<button>Cari</button>
-
-</form>
-
-</div>
-
-</header>
-
-<!-- Detail Ebook -->
-
-<section class="detail">
-
-<div class="container">
-
-<div class="detail-box">
-
-<!-- Cover -->
-
-<div class="detail-cover">
-
-<img id="ebookImage" src="" alt="">
-
-</div>
-
-<!-- Informasi -->
-
-<div class="detail-content">
-
-<h1 id="ebookTitle"></h1>
-
-<div class="ebook-meta">
-
-<span id="ebookRating"></span>
-
-<span id="ebookDownloads"></span>
-
-<span id="ebookFormat"></span>
-
-</div>
-
-<hr>
-
-<p><b>Kategori :</b> <span id="ebookCategory"></span></p>
-
-<p><b>Penulis :</b> <span id="ebookAuthor"></span></p>
-
-<p><b>Ukuran :</b> <span id="ebookSize"></span></p>
-
-<p><b>Jumlah Halaman :</b> <span id="ebookPages"></span></p>
-
-<p><b>Bahasa :</b> <span id="ebookLanguage"></span></p>
-
-<br>
-
-<p id="ebookDescription"></p>
-
-<br>
-
-<!-- Banner -->
-
-<div class="ads">
-
-<img id="ebookBanner" src="" alt="">
-
-</div>
-
-<br>
-
-<button class="guide-btn" onclick="showGuide()">
-    📖 Cara Download
-</button>
-
-<a id="downloadBtn" href="#" class="download-btn">
-
-Download Ebook
-
-</a>
-
-</div>
-
-</div>
-
-</div>
-
-</section>
-
-<!-- Ebook Terkait -->
-
-<section class="ebooks">
-
-<div class="container">
-
-<h2>Ebook Terkait</h2>
-
-<div class="ebook-grid" id="relatedBooks">
-
-</div>
-
-</div>
-
-</section>
-
-<!-- Footer -->
-
-<footer>
-
-<div class="container">
-
-<p>
-
-© 2026 EbookHub. All Rights Reserved.
-
-</p>
-
-</div>
-
-</footer>
-<script src="assets/js/data.js"></script>
-<script src="assets/js/utils.js"></script>
-<script src="assets/js/detail.js"></script>
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a href="index.html" class="brand">
+                <img src="assets/images/logo/logo.webp" alt="Logo EbookHub">
+                <span>EbookHub</span>
+            </a>
+            <nav class="nav-links">
+                <a href="index.html#katalog">Katalog</a>
+                <a href="index.html#jual-produk">Jual Produk</a>
+                <a href="about.html">Tentang</a>
+                <a href="contact.html">Kontak</a>
+            </nav>
+            <div class="nav-actions">
+                <div class="auth-buttons" id="authNavArea"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container" style="padding:36px 20px 64px;">
+        <a href="index.html#katalog" class="btn btn-ghost btn-sm" style="margin-bottom:16px;">&larr; Kembali ke Katalog</a>
+        <div class="content-card" style="margin-top:0;max-width:960px;" id="detailPageBox"></div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-bottom" style="border-top:none;padding-top:0;">
+                <span>&copy; 2026 EbookHub. Seluruh hak cipta dilindungi.</span>
+                <div style="display:flex;gap:16px;">
+                    <a href="index.html">Beranda</a>
+                    <a href="about.html">Tentang</a>
+                    <a href="contact.html">Kontak</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-client.js"></script>
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/auth.js"></script>
+    <script>
+        function renderDetailPage() {
+            const params = new URLSearchParams(location.search);
+            const id = params.get("id");
+            const slug = params.get("slug");
+            const all = getAllProducts();
+            const p = all.find(x => (id && String(x.id) === String(id)) || (slug && x.slug === slug)) || all[0];
+            const box = document.getElementById("detailPageBox");
+            if (!box) return;
+            if (!p) {
+                box.innerHTML = `
+                    <div style="text-align:center;padding:32px 12px;">
+                        <h2 style="margin-top:0;">Produk Belum Tersedia</h2>
+                        <p style="margin-bottom:18px;">Produk yang Anda cari tidak ditemukan atau katalog masih kosong.</p>
+                        <a href="index.html#katalog" class="btn btn-primary">Kembali ke Katalog</a>
+                    </div>
+                `;
+                return;
+            }
+
+            document.title = p.title + " | EbookHub";
+            const esc = window.EbookHubAuth?.escapeHtml || (s => s);
+            const verSvg = window.EbookHubAuth?.VERIFIED_ICON_SVG || "";
+            const disc = getDiscountPercent(p.price, p.originalPrice);
+            const user = window.EbookHubAuth?.getCurrentUser();
+            const isOwn = user && p.sellerEmail && p.sellerEmail.toLowerCase() === user.email.toLowerCase();
+            const isOwned = window.EbookHubAuth?.getOwnedProductIds().has(String(p.id));
+            const ownedLink = isOwned ? window.EbookHubAuth?.getOwnedProductLink(p.id) : null;
+
+            const gallery = Array.isArray(p.images) && p.images.length ? p.images : [p.image];
+
+            box.innerHTML = `
+                <div class="detail-modal-grid">
+                    <div>
+                        <div class="detail-modal-img">
+                            <img id="detailPageMainImg" src="${esc(gallery[0])}" alt="${esc(p.title)}">
+                        </div>
+                        ${gallery.length > 1 ? `
+                            <div class="detail-thumbs">
+                                ${gallery.map((src, idx) => `
+                                    <button type="button" class="detail-thumb-btn ${idx === 0 ? "active" : ""}" data-page-thumb="${esc(src)}" aria-label="Foto ${idx + 1}">
+                                        <img src="${esc(src)}" alt="Foto ${idx + 1}">
+                                    </button>
+                                `).join("")}
+                            </div>
+                        ` : ""}
+                        <div class="detail-specs">
+                            <div><span>Format</span><strong>${esc(p.format || p.type)}</strong></div>
+                            <div><span>Isi / Ukuran</span><strong>${esc(p.pages || p.size || "File Digital")}</strong></div>
+                            <div><span>Penjual</span><strong style="display:inline-flex;align-items:center;gap:4px;">${esc(p.seller || "EbookHub")} ${p.sellerVerified !== false ? verSvg : ""}</strong></div>
+                            <div><span>Pengiriman</span><strong style="color:var(--brand);">Instan di Akun</strong></div>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="section-kicker">${esc(p.category)}</span>
+                        <h1 style="font-family:var(--font-serif);font-size:1.85rem;line-height:1.2;margin:6px 0 8px;">${esc(p.title)}</h1>
+                        <div style="font-size:0.88rem;color:var(--muted);margin-bottom:14px;">&#9733; ${Number(p.rating || 5).toFixed(1)} · ${Number(p.sales || 0).toLocaleString("id-ID")} terjual</div>
+                        <p style="margin-bottom:18px;">${esc(p.description)}</p>
+                        <div style="padding:14px 16px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-sm);margin-bottom:18px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
+                            <strong style="font-size:1.55rem;color:var(--ink);">${formatRupiah(p.price)}</strong>
+                            ${p.originalPrice > p.price ? `<span class="price-old">${formatRupiah(p.originalPrice)}</span>` : ""}
+                            ${disc > 0 ? `<span class="badge-discount">Hemat ${disc}%</span>` : ""}
+                        </div>
+                        ${isOwn
+                            ? `<a href="index.html#jual-produk" class="btn btn-secondary btn-lg">Kelola di Toko Saya</a>`
+                            : isOwned
+                                ? `<a href="${esc(ownedLink || p.drive || "#")}" target="_blank" rel="noopener" class="btn btn-primary btn-lg">Akses File Produk</a>`
+                                : `<button type="button" class="btn btn-primary btn-lg" id="buyDirectBtn">Beli &amp; Akses Instan</button>`
+                        }
+                    </div>
+                </div>
+            `;
+
+            box.querySelectorAll("[data-page-thumb]").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const mainImg = document.getElementById("detailPageMainImg");
+                    if (mainImg) mainImg.src = btn.dataset.pageThumb;
+                    box.querySelectorAll("[data-page-thumb]").forEach(b => b.classList.remove("active"));
+                    btn.classList.add("active");
+                });
+            });
+
+            document.getElementById("buyDirectBtn")?.addEventListener("click", async () => {
+                const currentUser = window.EbookHubAuth?.getCurrentUser();
+                if (!currentUser) {
+                    window.EbookHubAuth?.openAuthModal("login", () => renderDetailPage());
+                    return;
+                }
+                const btn = document.getElementById("buyDirectBtn");
+                btn.disabled = true;
+                btn.textContent = "Memproses...";
+                try {
+                    await window.EbookHubAuth.saveOrder({
+                        id: "EH" + String(Date.now()).slice(-6),
+                        date: new Date().toISOString(),
+                        userEmail: currentUser.email,
+                        userName: currentUser.name,
+                        paymentMethod: "QRIS",
+                        total: p.price,
+                        items: [{ id: p.id, title: p.title, price: p.price, drive: p.drive }]
+                    });
+                    window.EbookHubAuth.showToast("Pembelian berhasil. File tersedia di Akun Anda.", "success");
+                    renderDetailPage();
+                    window.EbookHubAuth.openAccountModal("orders");
+                } catch (err) {
+                    window.EbookHubAuth.showToast("Gagal memproses pembelian: " + err.message, "error");
+                    btn.disabled = false;
+                    btn.textContent = "Beli & Akses Instan";
+                }
+            });
+        }
+
+        document.addEventListener("DOMContentLoaded", renderDetailPage);
+        window.addEventListener("ebookhub:authchange", renderDetailPage);
+        window.addEventListener("ebookhub:productschange", renderDetailPage);
+    </script>
 </body>
 </html>

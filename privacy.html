@@ -1,108 +1,69 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kebijakan Privasi | EbookHub</title>
-
-<link rel="stylesheet" href="assets/css/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kebijakan Privasi | EbookHub</title>
+    <link rel="icon" href="favicon.ico">
+    <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-
-<header class="header">
-
-    <div class="container">
-
-        <div class="logo">
-            📚 <span>EbookHub</span>
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a href="index.html" class="brand">
+                <img src="assets/images/logo/logo.webp" alt="Logo EbookHub">
+                <span>EbookHub</span>
+            </a>
+            <nav class="nav-links">
+                <a href="index.html#katalog">Katalog</a>
+                <a href="about.html">Tentang</a>
+                <a href="contact.html">Kontak</a>
+            </nav>
+            <div class="nav-actions">
+                <div class="auth-buttons" id="authNavArea"></div>
+            </div>
         </div>
+    </header>
 
-        <form class="search-box">
-            <input type="text" placeholder="Cari ebook...">
-            <button type="submit">Cari</button>
-        </form>
-
-    </div>
-
-</header>
-
-<section class="hero">
-
-    <div class="container">
-
-        <h1>Kebijakan Privasi</h1>
-
-        <p>
-            Privasi pengunjung merupakan hal yang penting bagi EbookHub.
-        </p>
-
-    </div>
-
-</section>
-
-<section class="about">
-
-    <div class="container">
-
-        <div class="detail-box">
-
-            <h2>Informasi yang Kami Kumpulkan</h2>
-
-            <p>
-                EbookHub dapat mengumpulkan informasi non-pribadi seperti jenis perangkat, browser, sistem operasi, halaman yang dikunjungi, dan waktu akses untuk meningkatkan kualitas layanan.
-            </p>
-
-            <h2>Cookies</h2>
-
-            <p>
-                Website ini dapat menggunakan cookies untuk meningkatkan pengalaman pengguna, menyimpan preferensi, dan membantu menampilkan konten yang relevan.
-            </p>
-
-            <h2>Iklan</h2>
-
-            <p>
-                Website ini menampilkan iklan dari pihak ketiga. Penyedia iklan dapat menggunakan cookies atau teknologi serupa untuk menampilkan iklan yang relevan sesuai kebijakan mereka.
-            </p>
-
-            <h2>Tautan Eksternal</h2>
-
-            <p>
-                EbookHub dapat berisi tautan ke website lain. Kami tidak bertanggung jawab atas isi maupun kebijakan privasi website tersebut.
-            </p>
-
-            <h2>Keamanan Data</h2>
-
-            <p>
-                Kami berusaha menjaga keamanan informasi yang dikumpulkan, namun tidak ada metode penyimpanan atau transmisi data melalui internet yang dapat dijamin 100% aman.
-            </p>
-
-            <h2>Perubahan Kebijakan</h2>
-
-            <p>
-                Kebijakan Privasi ini dapat diperbarui sewaktu-waktu. Perubahan akan ditampilkan pada halaman ini.
-            </p>
-
-            <h2>Persetujuan</h2>
-
-            <p>
-                Dengan menggunakan EbookHub, Anda dianggap telah membaca dan menyetujui Kebijakan Privasi ini.
-            </p>
-
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-kicker">Legal</span>
+            <h1>Kebijakan Privasi</h1>
+            <p>Penjelasan mengenai pengelolaan data akun, transaksi pembelian, serta data verifikasi penjual di EbookHub.</p>
         </div>
+    </section>
 
-    </div>
+    <main class="container">
+        <div class="content-card">
+            <h2>1. Informasi yang Kami Simpan</h2>
+            <p>Saat Anda mendaftar menggunakan Email atau Gmail, kami menyimpan nama, alamat email, kata sandi terenkripsi (hash SHA-256), riwayat transaksi pembelian, dan daftar produk digital yang Anda publikasikan.</p>
 
-</section>
+            <h2>2. Data Verifikasi Penjual</h2>
+            <p>Bagi pengguna yang mengajukan verifikasi penjual, data toko (nama toko, nomor WhatsApp, dan rekening pencairan dana) digunakan semata-mata untuk memastikan keabsahan toko, perlindungan pembeli, dan keperluan pencairan dana penjualan.</p>
 
-<footer class="footer">
+            <h2>3. Keamanan Akun</h2>
+            <p>Kata sandi diproses dengan hashing satu arah dan nomor rekening ditampilkan dalam format tersamarkan. Anda dapat keluar dari sesi akun kapan saja melalui menu Akun Saya.</p>
 
-    <div class="container">
+            <h2>4. Hubungi Kami</h2>
+            <p>Pertanyaan terkait privasi data dapat dikirimkan melalui halaman <a href="contact.html" style="color:var(--brand);font-weight:600;text-decoration:underline;">Hubungi Kami</a>.</p>
+        </div>
+    </main>
 
-        <p>© 2026 EbookHub. All Rights Reserved.</p>
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-bottom" style="border-top:none;padding-top:0;">
+                <span>&copy; 2026 EbookHub. Seluruh hak cipta dilindungi.</span>
+                <div style="display:flex;gap:16px;">
+                    <a href="index.html">Beranda</a>
+                    <a href="terms.html">Syarat &amp; Ketentuan</a>
+                </div>
+            </div>
+        </div>
+    </footer>
 
-    </div>
-
-</footer>
-
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-client.js"></script>
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/auth.js"></script>
 </body>
 </html>

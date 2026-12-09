@@ -1,87 +1,37 @@
 <!DOCTYPE html>
 <html lang="id">
-
 <head>
-
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Selamat Datang | EbookHub</title>
-
-    <meta name="description" content="Selamat datang di EbookHub. Temukan ribuan ebook berkualitas untuk belajar dan mengembangkan diri.">
-
-    <link rel="stylesheet" href="assets/css/welcome.css">
-
+    <link rel="icon" href="favicon.ico">
+    <link rel="stylesheet" href="assets/css/style.css">
 </head>
-
 <body>
-
-    <!-- Background -->
-    <div class="background">
-
-        <div class="circle circle1"></div>
-        <div class="circle circle2"></div>
-        <div class="circle circle3"></div>
-
-    </div>
-
-    <!-- Welcome Card -->
-    <main class="welcome">
-
-        <section class="card">
-
-            <img
-                src="assets/images/logo/logo.webp"
-                class="logo"
-                alt="Logo EbookHub">
-
-            <h1>EbookHub</h1>
-
-            <h2>Selamat Datang 👋</h2>
-
-            <p class="subtitle">
-                Temukan ribuan ebook berkualitas untuk belajar,
-                meningkatkan keterampilan, dan mengembangkan wawasan Anda.
+    <main class="container" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 20px;">
+        <section class="content-card" style="margin:0;max-width:480px;text-align:center;">
+            <img src="assets/images/logo/logo.webp" alt="Logo EbookHub" style="width:52px;height:52px;border-radius:10px;margin:0 auto 14px;border:1px solid var(--border);">
+            <h1 style="font-family:var(--font-serif);font-size:1.9rem;margin-bottom:8px;">Selamat Datang di EbookHub</h1>
+            <p style="margin-bottom:22px;">
+                Marketplace e-book, template desain, e-course, dan worksheet dari kreator terverifikasi Indonesia.
             </p>
-
-            <div class="quote" id="quote">
-                "Semakin banyak membaca, semakin luas pengetahuan."
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+                <a href="index.html" class="btn btn-primary btn-lg">Masuk ke Katalog</a>
+                <button type="button" class="btn btn-secondary btn-lg" id="welcomeAuthBtn">Masuk / Daftar</button>
             </div>
-
-            <div class="input-group">
-
-                <label for="username">
-                    Siapa nama Anda?
-                </label>
-
-                <input
-                    type="text"
-                    id="username"
-                    maxlength="30"
-                    autocomplete="off"
-                    placeholder="Masukkan nama Anda">
-
-            </div>
-
-            <button id="continueBtn">
-
-                Lanjutkan →
-
-            </button>
-
-            <p class="small">
-
-                Tidak perlu membuat akun.<br>
-                Nama Anda hanya disimpan di perangkat ini.
-
-            </p>
-
         </section>
-
     </main>
 
-    <script src="assets/js/welcome.js"></script>
-
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-client.js"></script>
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/auth.js"></script>
+    <script>
+        document.getElementById("welcomeAuthBtn")?.addEventListener("click", () => {
+            window.EbookHubAuth?.openAuthModal("login", () => {
+                window.location.href = "index.html";
+            });
+        });
+    </script>
 </body>
-
 </html>

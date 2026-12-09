@@ -12,11 +12,11 @@ ebooks.forEach(ebook => {
 
     if(
 
-        ebook.title.toLowerCase().includes(keyword) ||
+        (ebook.title || "").toLowerCase().includes(keyword) ||
 
-        ebook.category.toLowerCase().includes(keyword) ||
+        (ebook.category || "").toLowerCase().includes(keyword) ||
 
-        ebook.author.toLowerCase().includes(keyword)
+        (ebook.seller || ebook.author || "").toLowerCase().includes(keyword)
 
     ){
 

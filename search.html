@@ -1,83 +1,117 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>Hasil Pencarian | EbookHub</title>
-
-<link rel="stylesheet" href="assets/css/style.css">
-
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pencarian Produk | EbookHub</title>
+    <link rel="icon" href="favicon.ico">
+    <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-
-<header class="header">
-
-    <div class="container">
-
-        <div class="logo">
-            📚 <span>EbookHub</span>
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a href="index.html" class="brand">
+                <img src="assets/images/logo/logo.webp" alt="Logo EbookHub">
+                <span>EbookHub</span>
+            </a>
+            <form class="header-search" action="search.html" method="get" role="search">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="search" name="q" id="searchPageInput" placeholder="Cari produk digital..." autocomplete="off">
+            </form>
+            <div class="nav-actions">
+                <div class="auth-buttons" id="authNavArea"></div>
+            </div>
         </div>
+    </header>
 
-        <form class="search-box">
-
-            <input
-                type="text"
-                id="searchPageInput"
-                placeholder="Cari ebook...">
-
-            <button type="submit">
-                Cari
-            </button>
-
-        </form>
-
-    </div>
-
-</header>
-
-<section class="hero">
-
-    <div class="container">
-
-        <h1>Hasil Pencarian</h1>
-
-        <p id="searchResultText">
-            Menampilkan hasil pencarian...
-        </p>
-
-    </div>
-
-</section>
-
-<section class="ebooks">
-
-    <div class="container">
-
-        <div class="ebook-grid" id="searchGrid">
-
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-kicker">Pencarian</span>
+            <h1>Hasil Pencarian</h1>
+            <p id="searchResultText">Menampilkan produk digital yang sesuai.</p>
         </div>
+    </section>
 
-    </div>
+    <main class="container" style="padding:36px 20px 64px;">
+        <div class="product-grid" id="searchGrid"></div>
+    </main>
 
-</section>
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-bottom" style="border-top:none;padding-top:0;">
+                <span>&copy; 2026 EbookHub. Seluruh hak cipta dilindungi.</span>
+                <a href="index.html">Beranda</a>
+            </div>
+        </div>
+    </footer>
 
-<footer class="footer">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-client.js"></script>
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/auth.js"></script>
+    <script>
+        function renderSearchPage() {
+            const params = new URLSearchParams(window.location.search);
+            const q = (params.get("q") || "").trim();
+            const input = document.getElementById("searchPageInput");
+            const textEl = document.getElementById("searchResultText");
+            const grid = document.getElementById("searchGrid");
+            const esc = window.EbookHubAuth?.escapeHtml || (s => s);
+            const verSvg = window.EbookHubAuth?.VERIFIED_ICON_SVG || "";
 
-    <div class="container">
+            if (input) input.value = q;
+            const lower = q.toLowerCase();
+            const list = getAllProducts().filter(p =>
+                !lower ||
+                (p.title || "").toLowerCase().includes(lower) ||
+                (p.category || "").toLowerCase().includes(lower) ||
+                (p.seller || "").toLowerCase().includes(lower) ||
+                (p.description || "").toLowerCase().includes(lower)
+            );
 
-        <p>
-            © 2026 EbookHub. All Rights Reserved.
-        </p>
+            textEl.textContent = q
+                ? `Ditemukan ${list.length} produk untuk "${q}".`
+                : `Menampilkan seluruh ${list.length} produk.`;
 
-    </div>
+            if (!list.length) {
+                grid.innerHTML = `
+                    <div class="empty-state">
+                        <h3>Produk tidak ditemukan</h3>
+                        <p>Coba kata kunci lain atau kembali ke katalog utama.</p>
+                        <a href="index.html#katalog" class="btn btn-primary btn-sm">Kembali ke Katalog</a>
+                    </div>
+                `;
+                return;
+            }
 
-</footer>
-
-<script src="assets/js/data.js"></script>
-<script src="assets/js/utils.js"></script>
-<script src="assets/js/search-page.js"></script>
-
+            grid.innerHTML = list.map(p => `
+                <article class="product-card">
+                    <a href="detail.html?slug=${encodeURIComponent(p.slug || p.id)}" class="product-thumb">
+                        <img src="${esc(p.image)}" alt="${esc(p.title)}" loading="lazy">
+                        <div class="product-badges"><span class="badge-cat">${esc(p.category)}</span></div>
+                    </a>
+                    <div class="product-body">
+                        <div class="product-type">
+                            <span>${esc(p.type || p.format)}</span>
+                            <span class="seller-chip">${esc(p.seller || "EbookHub")} ${p.sellerVerified !== false ? verSvg : ""}</span>
+                        </div>
+                        <a href="detail.html?slug=${encodeURIComponent(p.slug || p.id)}" class="product-title">${esc(p.title)}</a>
+                        <p class="product-desc">${esc(p.description)}</p>
+                        <div class="product-price-row">
+                            <span class="price-now">${formatRupiah(p.price)}</span>
+                        </div>
+                        <div class="product-actions">
+                            <a href="detail.html?slug=${encodeURIComponent(p.slug || p.id)}" class="btn btn-primary btn-sm">Lihat Detail</a>
+                        </div>
+                    </div>
+                </article>
+            `).join("");
+        }
+        document.addEventListener("DOMContentLoaded", renderSearchPage);
+        window.addEventListener("ebookhub:productschange", renderSearchPage);
+    </script>
 </body>
 </html>

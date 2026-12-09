@@ -25,21 +25,14 @@ function pageUrl(slug) {
 
 
 function formatDownloads(downloads) {
-
-    if (downloads >= 1000000) {
-
-        return (downloads / 1000000).toFixed(1) + " Juta";
-
+    const val = Number(downloads || 0);
+    if (val >= 1000000) {
+        return (val / 1000000).toFixed(1) + " Juta";
     }
-
-    if (downloads >= 1000) {
-
-        return (downloads / 1000).toFixed(1) + " Ribu";
-
+    if (val >= 1000) {
+        return (val / 1000).toFixed(1) + " Ribu";
     }
-
-    return downloads.toString();
-
+    return val.toString();
 }
 
 /* ===========================
@@ -86,9 +79,9 @@ function createEbookCard(book) {
 
             <div class="ebook-info">
 
-                <span>⭐ ${formatRating(book.rating)}</span>
+                <span>${formatRating(book.rating || 5)}</span>
 
-                <span>📥 ${formatDownloads(book.downloads)}</span>
+                <span>${formatDownloads(book.sales || book.downloads || 0)} terjual</span>
 
             </div>
 

@@ -1,276 +1,1022 @@
-/* ===========================================================
-   EbookHub - app.js
-=========================================================== */
+/* ==========================================================================
+   EbookHub Marketplace — Catalog, Cart, Checkout, Verified Selling
+   ========================================================================== */
 
-/* ===========================
-   RENDER EBOOK
-=========================== */
+(function () {
+    const CART_KEY = "ebookhub_cart_v2";
+    const PER_PAGE = 10;
 
-/* ===========================
-   PAGINATION
-=========================== */
+    const CATALOG_SHELVES = [
+        { key: "Populer", title: "Populer" },
+        { key: "Bisnis", title: "Bisnis" },
+        { key: "Produktivitas", title: "Produktivitas" },
+        { key: "Worksheet", title: "Worksheet" },
+        { key: "Template Desain", title: "Template Desain" },
+        { key: "E-Course", title: "E-Course" },
+        { key: "Programming & AI", title: "Programming & AI" }
+    ];
 
-const grid = document.getElementById("ebookGrid");
-const pagination = document.getElementById("pagination");
-
-const BOOKS_PER_PAGE = 8;
-
-/* Ebook terbaru tampil paling atas */
-const books = [...ebooks].reverse();
-
-const params = new URLSearchParams(window.location.search);
-
-let currentPage = Number(params.get("page")) || 1;
-
-const totalPages = Math.ceil(
-    books.length / BOOKS_PER_PAGE
-);
-
-function renderBooks() {
-
-    const start =
-        (currentPage - 1) * BOOKS_PER_PAGE;
-
-    const end =
-        start + BOOKS_PER_PAGE;
-
-    const currentBooks =
-        books.slice(start, end);
-
-    grid.innerHTML = currentBooks
-        .map(book => createEbookCard(book))
-        .join("");
-
-    renderPagination();
-
-}
-
-function renderPagination() {
-
-    pagination.innerHTML = "";
-
-    if (totalPages <= 1) return;
-
-    // PREV
-    const prev = document.createElement("button");
-
-    prev.textContent = "←";
-
-    prev.disabled = currentPage === 1;
-
-    prev.onclick = () => {
-
-        changePage(currentPage - 1);
-
+    let state = {
+        category: "Semua",
+        search: "",
+        sort: "newest",
+        page: 1,
+        paymentMethod: "QRIS"
     };
 
-    pagination.appendChild(prev);
+    // Daftar foto produk saat ini di form jual/edit: [{ url, file, preview }]
+    const MIN_PRODUCT_PHOTOS = 1;
+    const MAX_PRODUCT_PHOTOS = 3;
+    let sellPhotoList = [];
 
-    // NOMOR HALAMAN
-    for (let i = 1; i <= totalPages; i++) {
+    function renderSellPhotosGrid() {
+        const grid = document.getElementById("sellPhotosGrid");
+        const fileInput = document.getElementById("sellPhotosInput");
+        if (!grid) return;
 
-        const btn = document.createElement("button");
+        const esc = window.EbookHubAuth?.escapeHtml || (s => s);
+        let html = sellPhotoList.map((item, idx) => `
+            <div class="photo-slot filled">
+                <img src="${esc(item.preview || item.url)}" alt="Foto produk ${idx + 1}">
+                ${idx === 0 ? `<span class="photo-slot-badge">Utama</span>` : `<span class="photo-slot-badge">Foto ${idx + 1}</span>`}
+                <button type="button" class="photo-slot-remove" data-remove-photo="${idx}" aria-label="Hapus foto">&times;</button>
+            </div>
+        `).join("");
 
-        btn.textContent = i;
-
-        if (i === currentPage) {
-
-            btn.classList.add("active");
-
+        for (let i = sellPhotoList.length; i < MAX_PRODUCT_PHOTOS; i++) {
+            const isNext = i === sellPhotoList.length;
+            html += isNext
+                ? `<button type="button" class="photo-slot photo-slot-add" id="addPhotoSlotBtn">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                        <span>Tambah Foto (${sellPhotoList.length}/${MAX_PRODUCT_PHOTOS})</span>
+                   </button>`
+                : `<div class="photo-slot"><span>Slot ${i + 1}</span></div>`;
         }
 
-        btn.onclick = () => {
+        grid.innerHTML = html;
 
-            changePage(i);
+        grid.querySelector("#addPhotoSlotBtn")?.addEventListener("click", () => {
+            fileInput?.click();
+        });
 
+        grid.querySelectorAll("[data-remove-photo]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const idx = Number(btn.dataset.removePhoto);
+                const removed = sellPhotoList.splice(idx, 1)[0];
+                if (removed?.preview && removed.preview.startsWith("blob:")) {
+                    URL.revokeObjectURL(removed.preview);
+                }
+                renderSellPhotosGrid();
+            });
+        });
+    }
+
+    /* ----------------------------------------------------------------------
+       Cart Storage Helpers
+    ---------------------------------------------------------------------- */
+    function getCart() {
+        try {
+            return JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+        } catch {
+            return [];
+        }
+    }
+
+    function saveCart(cart) {
+        localStorage.setItem(CART_KEY, JSON.stringify(cart));
+        updateCartBadge();
+    }
+
+    function updateCartBadge() {
+        const badge = document.getElementById("cartBadge");
+        if (!badge) return;
+        const count = getCart().length;
+        badge.textContent = count;
+        badge.classList.toggle("empty", count === 0);
+    }
+
+    function addToCart(productId, openDrawer = false) {
+        const product = getAllProducts().find(p => String(p.id) === String(productId));
+        if (!product) return;
+
+        const user = window.EbookHubAuth?.getCurrentUser();
+        if (user && product.sellerEmail && product.sellerEmail.toLowerCase() === user.email.toLowerCase()) {
+            window.EbookHubAuth?.showToast("Ini adalah produk dari toko Anda sendiri.", "info");
+            return;
+        }
+        if (user && window.EbookHubAuth?.getOwnedProductIds().has(String(product.id))) {
+            window.EbookHubAuth?.showToast("Produk ini sudah Anda miliki. Buka di menu Pembelian.", "info");
+            window.EbookHubAuth?.openAccountModal("orders");
+            return;
+        }
+
+        const cart = getCart();
+        if (cart.some(item => String(item.id) === String(product.id))) {
+            window.EbookHubAuth?.showToast("Produk sudah ada di keranjang.", "info");
+            if (openDrawer) openCartDrawer();
+            return;
+        }
+
+        cart.push({
+            id: product.id,
+            title: product.title,
+            price: product.price,
+            image: product.image,
+            type: product.type || product.format,
+            drive: product.drive
+        });
+        saveCart(cart);
+        window.EbookHubAuth?.showToast(`"${product.shortTitle || product.title}" ditambahkan ke keranjang.`, "success");
+        if (openDrawer) openCartDrawer();
+    }
+
+    function removeFromCart(productId) {
+        const cart = getCart().filter(item => String(item.id) !== String(productId));
+        saveCart(cart);
+        renderCartDrawer();
+    }
+
+    /* ----------------------------------------------------------------------
+       Catalog Rendering
+    ---------------------------------------------------------------------- */
+    function getProductsForCategory(all, catKey) {
+        if (catKey === "Semua") return [...all];
+        if (catKey === "Populer") {
+            return [...all].sort((a, b) => (b.sales || 0) - (a.sales || 0) || (b.rating || 0) - (a.rating || 0));
+        }
+        return all.filter(p => (p.category || "").toLowerCase() === catKey.toLowerCase());
+    }
+
+    function getFilteredProducts() {
+        let list = getProductsForCategory(getAllProducts(), state.category);
+
+        if (state.search.trim()) {
+            const q = state.search.trim().toLowerCase();
+            list = list.filter(p =>
+                (p.title || "").toLowerCase().includes(q) ||
+                (p.category || "").toLowerCase().includes(q) ||
+                (p.type || "").toLowerCase().includes(q) ||
+                (p.description || "").toLowerCase().includes(q) ||
+                (p.seller || "").toLowerCase().includes(q)
+            );
+        }
+
+        if (state.sort === "bestseller") {
+            list.sort((a, b) => (b.sales || 0) - (a.sales || 0));
+        } else if (state.sort === "price-asc") {
+            list.sort((a, b) => (a.price || 0) - (b.price || 0));
+        } else if (state.sort === "price-desc") {
+            list.sort((a, b) => (b.price || 0) - (a.price || 0));
+        } else if (state.sort === "rating") {
+            list.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+        }
+
+        return list;
+    }
+
+    function buildProductCardHtml(p, ctx) {
+        const { esc, verSvg, user, ownedIds } = ctx;
+        const disc = getDiscountPercent(p.price, p.originalPrice);
+        const isOwnProduct = user && p.sellerEmail && p.sellerEmail.toLowerCase() === user.email.toLowerCase();
+        const isOwned = ownedIds.has(String(p.id));
+        const ownedLink = isOwned ? window.EbookHubAuth?.getOwnedProductLink(p.id) : null;
+        const isSellerVerified = p.sellerVerified !== false;
+
+        let actionHtml = "";
+        if (isOwnProduct) {
+            actionHtml = `
+                <button type="button" class="btn btn-secondary btn-sm" data-edit-own="${p.id}">Edit</button>
+            `;
+        } else if (isOwned) {
+            actionHtml = `
+                <a href="${esc(ownedLink || p.drive || "#")}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Akses File</a>
+            `;
+        } else {
+            actionHtml = `
+                <button type="button" class="btn btn-primary btn-sm" data-buy-now="${p.id}">Beli</button>
+                <button type="button" class="btn-cart-icon" data-add-cart="${p.id}" title="Tambah ke Keranjang" aria-label="Tambah ke Keranjang">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="9" cy="21" r="1"></circle>
+                        <circle cx="20" cy="21" r="1"></circle>
+                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                    </svg>
+                </button>
+            `;
+        }
+
+        return `
+        <article class="product-card">
+            <div class="product-thumb" data-open-detail="${p.id}">
+                <img src="${esc(p.image)}" alt="${esc(p.title)}" loading="lazy">
+                <div class="product-badges">
+                    <span class="badge-cat">${esc(p.category)}</span>
+                    ${isOwned
+                        ? `<span class="badge-community">Dimiliki</span>`
+                        : (disc > 0 ? `<span class="badge-discount">-${disc}%</span>` : "")}
+                </div>
+            </div>
+            <div class="product-body">
+                <div class="product-type">
+                    <span class="seller-chip" title="${isSellerVerified ? "Penjual Terverifikasi" : "Penjual"}">
+                        <span>${esc(p.seller || "EbookHub")}</span>
+                        ${isSellerVerified ? verSvg : ""}
+                    </span>
+                </div>
+                <h3 class="product-title" data-open-detail="${p.id}">${esc(p.title)}</h3>
+                <div class="product-meta">
+                    <span class="product-rating"><span>&#9733;</span> ${Number(p.rating || 5).toFixed(1)}</span>
+                    <span>${Number(p.sales || 0).toLocaleString("id-ID")} terjual</span>
+                </div>
+                <div class="product-price-row">
+                    <span class="price-now">${formatRupiah(p.price)}</span>
+                    ${p.originalPrice > p.price ? `<span class="price-old">${formatRupiah(p.originalPrice)}</span>` : ""}
+                </div>
+                <div class="product-actions">
+                    ${actionHtml}
+                </div>
+            </div>
+        </article>
+        `;
+    }
+
+    function bindProductCardEvents(root) {
+        if (!root) return;
+        root.querySelectorAll("[data-open-detail]").forEach(el => {
+            el.addEventListener("click", () => openProductDetail(el.dataset.openDetail));
+        });
+        root.querySelectorAll("[data-add-cart]").forEach(btn => {
+            btn.addEventListener("click", () => addToCart(btn.dataset.addCart, false));
+        });
+        root.querySelectorAll("[data-buy-now]").forEach(btn => {
+            btn.addEventListener("click", () => addToCart(btn.dataset.buyNow, true));
+        });
+        root.querySelectorAll("[data-edit-own]").forEach(btn => {
+            btn.addEventListener("click", () => openEditProductModal(btn.dataset.editOwn));
+        });
+    }
+
+    function selectCategory(catKey, scrollToCatalog = false) {
+        state.category = catKey;
+        state.page = 1;
+        document.querySelectorAll(".cat-pill").forEach(b => b.classList.toggle("active", b.dataset.cat === catKey));
+        renderCatalog();
+        if (scrollToCatalog) {
+            document.getElementById("katalog")?.scrollIntoView({ behavior: "smooth" });
+        }
+    }
+
+    function renderFeaturedPick() {
+        const slot = document.getElementById("heroFeaturedSlot");
+        if (!slot) return;
+        const all = getAllProducts();
+        const esc = window.EbookHubAuth?.escapeHtml || (s => s);
+        const verSvg = window.EbookHubAuth?.VERIFIED_ICON_SVG || "";
+
+        if (!all.length) {
+            slot.innerHTML = `
+                <div class="featured-pick-label">
+                    <span>Pendaftaran Kreator Dibuka</span>
+                    <span style="color:var(--brand);">Verifikasi Cepat</span>
+                </div>
+                <h2 style="font-family:var(--font-serif);font-size:1.35rem;line-height:1.25;margin-bottom:8px;">
+                    Jadilah penjual pertama di katalog EbookHub.
+                </h2>
+                <p style="font-size:0.88rem;color:var(--ink-2);line-height:1.6;margin-bottom:16px;">
+                    Belum ada produk yang ditayangkan saat ini. Masuk ke akun Anda, selesaikan verifikasi penjual (profil toko, WhatsApp, rekening &amp; OTP), lalu terbitkan e-book, template, atau e-course pertama Anda.
+                </p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border);">
+                    <button type="button" class="btn btn-primary btn-sm" id="featuredStartSellBtn">Mulai Jual Produk</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="featuredVerifyBtn">Ajukan Verifikasi</button>
+                </div>
+            `;
+            slot.querySelector("#featuredStartSellBtn")?.addEventListener("click", openSellModal);
+            slot.querySelector("#featuredVerifyBtn")?.addEventListener("click", () => {
+                window.EbookHubAuth?.openSellerVerificationModal(() => openSellModal());
+            });
+            return;
+        }
+
+        const p = all[0];
+        slot.innerHTML = `
+            <div class="featured-pick-label">
+                <span>Produk Terbaru</span>
+                <span style="color:var(--brand);">${esc(p.type || p.format)}</span>
+            </div>
+            <div class="featured-pick-main">
+                <div class="featured-pick-cover" id="featuredPickCover">
+                    <img src="${esc(p.image)}" alt="${esc(p.title)}">
+                </div>
+                <div class="featured-pick-info">
+                    <h2 id="featuredPickTitle">${esc(p.title)}</h2>
+                    <div class="seller-chip" style="margin-bottom:8px;">
+                        <span>${esc(p.seller || "Kreator")}</span>
+                        ${p.sellerVerified !== false ? verSvg : ""}
+                    </div>
+                    <p>${esc(p.description)}</p>
+                    <div style="font-size:0.8rem;color:var(--muted);">${esc(p.category)} · Rating ${Number(p.rating || 5).toFixed(1)}</div>
+                </div>
+            </div>
+            <div class="featured-pick-footer">
+                <div>
+                    ${p.originalPrice > p.price ? `<span class="price-old">${formatRupiah(p.originalPrice)}</span>` : ""}
+                    <span class="price-now">${formatRupiah(p.price)}</span>
+                </div>
+                <div style="display:flex;gap:8px;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="featuredDetailBtn">Detail</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="showcaseBuyBtn">Beli</button>
+                </div>
+            </div>
+        `;
+
+        slot.querySelector("#featuredPickCover")?.addEventListener("click", () => openProductDetail(p.id));
+        slot.querySelector("#featuredPickTitle")?.addEventListener("click", () => openProductDetail(p.id));
+        slot.querySelector("#featuredDetailBtn")?.addEventListener("click", () => openProductDetail(p.id));
+        slot.querySelector("#showcaseBuyBtn")?.addEventListener("click", () => addToCart(p.id, true));
+    }
+
+    function renderCatalog() {
+        const shelvesEl = document.getElementById("catalogShelves");
+        const grid = document.getElementById("productGrid");
+        const viewBar = document.getElementById("categoryViewBar");
+        const countEl = document.getElementById("catalogCount");
+        const heroCountEl = document.getElementById("heroProductCount");
+        const pagEl = document.getElementById("pagination");
+        renderFeaturedPick();
+        if (!grid || !shelvesEl) return;
+
+        const all = getAllProducts();
+        if (heroCountEl) heroCountEl.textContent = String(all.length);
+
+        const ctx = {
+            esc: window.EbookHubAuth?.escapeHtml || (s => s),
+            verSvg: window.EbookHubAuth?.VERIFIED_ICON_SVG || "",
+            user: window.EbookHubAuth?.getCurrentUser(),
+            ownedIds: window.EbookHubAuth?.getOwnedProductIds() || new Set()
         };
 
-        pagination.appendChild(btn);
+        // Mode 1: Semua Kategori (Horizontal Swipeable Shelves per Kategori + Tombol Lihat Lainnya)
+        if (state.category === "Semua" && !state.search.trim()) {
+            if (countEl) countEl.textContent = String(all.length);
+            shelvesEl.style.display = "flex";
+            grid.style.display = "none";
+            if (viewBar) viewBar.style.display = "none";
+            if (pagEl) pagEl.innerHTML = "";
 
-    }
+            shelvesEl.innerHTML = CATALOG_SHELVES.map(shelf => {
+                const items = getProductsForCategory(all, shelf.key);
+                if (state.sort === "price-asc") items.sort((a, b) => (a.price || 0) - (b.price || 0));
+                else if (state.sort === "price-desc") items.sort((a, b) => (b.price || 0) - (a.price || 0));
+                else if (state.sort === "rating") items.sort((a, b) => (b.rating || 0) - (a.rating || 0));
 
-    // NEXT
-    const next = document.createElement("button");
+                const visibleItems = items.slice(0, 10);
+                const presetCat = shelf.key === "Populer" ? "Bisnis" : shelf.key;
 
-    next.textContent = "→";
+                return `
+                <section class="category-shelf" aria-label="${ctx.esc(shelf.title)}">
+                    <div class="shelf-header">
+                        <div class="shelf-title-wrap">
+                            <h3 class="shelf-title">${ctx.esc(shelf.title)}</h3>
+                            <span class="shelf-count">(${items.length})</span>
+                        </div>
+                        <button type="button" class="shelf-see-more" data-see-more="${ctx.esc(shelf.key)}">
+                            Lihat lainnya &rarr;
+                        </button>
+                    </div>
+                    ${visibleItems.length
+                        ? `<div class="shelf-track">${visibleItems.map(p => buildProductCardHtml(p, ctx)).join("")}</div>`
+                        : `<div class="shelf-empty-row">
+                               <span>Belum ada produk di kategori ${ctx.esc(shelf.title)}.</span>
+                               <button type="button" class="btn btn-secondary btn-sm" data-sell-in-cat="${ctx.esc(presetCat)}">Jual di kategori ini</button>
+                           </div>`
+                    }
+                </section>
+                `;
+            }).join("");
 
-    next.disabled = currentPage === totalPages;
-
-    next.onclick = () => {
-
-        changePage(currentPage + 1);
-
-    };
-
-    pagination.appendChild(next);
-
-}
-
-function changePage(page) {
-
-    if (page < 1 || page > totalPages) return;
-
-    const url = new URL(window.location);
-
-    url.searchParams.set("page", page);
-
-    window.location.href = url.toString();
-
-}
-
-/* ===========================
-   SIDEBAR
-=========================== */
-
-const menuToggle = document.getElementById("menuToggle");
-const sidebar = document.getElementById("sidebar");
-const overlay = document.getElementById("overlay");
-const closeMenu = document.getElementById("closeMenu");
-
-function openSidebar() {
-
-    sidebar?.classList.add("active");
-    overlay?.classList.add("active");
-
-}
-
-function closeSidebar() {
-
-    sidebar?.classList.remove("active");
-    overlay?.classList.remove("active");
-
-}
-
-menuToggle?.addEventListener("click", openSidebar);
-
-closeMenu?.addEventListener("click", closeSidebar);
-
-overlay?.addEventListener("click", closeSidebar);
-
-/* ===========================
-   USER PROFILE
-=========================== */
-
-const userName = document.getElementById("userName");
-const greeting = document.getElementById("greeting");
-const avatar = document.getElementById("userAvatar");
-
-const nama = localStorage.getItem("ebookhub_username");
-
-if (nama) {
-
-    if (userName) {
-
-        userName.textContent = nama;
-
-    }
-
-    if (avatar) {
-
-        avatar.textContent = nama.charAt(0).toUpperCase();
-
-    }
-
-    if (greeting) {
-
-        const jam = new Date().getHours();
-
-        let sapaan = "👋 Selamat Datang";
-
-        if (jam >= 5 && jam < 11) {
-
-            sapaan = "☀️ Selamat Pagi";
-
-        } else if (jam >= 11 && jam < 15) {
-
-            sapaan = "🌤️ Selamat Siang";
-
-        } else if (jam >= 15 && jam < 18) {
-
-            sapaan = "🌇 Selamat Sore";
-
-        } else {
-
-            sapaan = "🌙 Selamat Malam";
-
+            bindProductCardEvents(shelvesEl);
+            shelvesEl.querySelectorAll("[data-see-more]").forEach(btn => {
+                btn.addEventListener("click", () => selectCategory(btn.dataset.seeMore, true));
+            });
+            shelvesEl.querySelectorAll("[data-sell-in-cat]").forEach(btn => {
+                btn.addEventListener("click", () => openSellModal(btn.dataset.sellInCat));
+            });
+            return;
         }
 
-        greeting.textContent = sapaan;
+        // Mode 2: Kategori Tertentu atau Hasil Pencarian (Compact 1:1 Grid)
+        shelvesEl.style.display = "none";
+        grid.style.display = "grid";
 
-    }
+        const filtered = getFilteredProducts();
+        if (countEl) countEl.textContent = String(filtered.length);
 
-}
-
-/* ===========================
-   SCROLL TO TOP
-=========================== */
-
-const scrollTopBtn = document.getElementById("scrollTopBtn");
-
-window.addEventListener("scroll", () => {
-
-    if (!scrollTopBtn) return;
-
-    if (window.scrollY > 300) {
-
-        scrollTopBtn.classList.add("show");
-
-    } else {
-
-        scrollTopBtn.classList.remove("show");
-
-    }
-
-});
-
-scrollTopBtn?.addEventListener("click", () => {
-
-    window.scrollTo({
-
-        top: 0,
-
-        behavior: "smooth"
-
-    });
-
-});
-
-/* ===========================
-   FADE ANIMATION
-=========================== */
-
-const fadeElements = document.querySelectorAll(".fade-in");
-
-const observer = new IntersectionObserver((entries) => {
-
-    entries.forEach(entry => {
-
-        if (entry.isIntersecting) {
-
-            entry.target.classList.add("show");
-
+        if (viewBar) {
+            viewBar.style.display = "flex";
+            const label = state.search.trim()
+                ? `Hasil pencarian "${ctx.esc(state.search.trim())}"`
+                : `Kategori: ${ctx.esc(state.category)}`;
+            viewBar.innerHTML = `
+                <strong style="font-family:var(--font-serif);font-size:1.25rem;">${label}</strong>
+                <button type="button" class="btn btn-ghost btn-sm" id="backToAllShelvesBtn">&larr; Semua Kategori</button>
+            `;
+            document.getElementById("backToAllShelvesBtn")?.addEventListener("click", () => {
+                state.search = "";
+                const inline = document.getElementById("catalogSearchInput");
+                const header = document.getElementById("headerSearchInput");
+                if (inline) inline.value = "";
+                if (header) header.value = "";
+                selectCategory("Semua", false);
+            });
         }
 
+        const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+        if (state.page > totalPages) state.page = 1;
+
+        const start = (state.page - 1) * PER_PAGE;
+        const pageItems = filtered.slice(start, start + PER_PAGE);
+
+        if (!pageItems.length) {
+            const presetCat = (state.category !== "Semua" && state.category !== "Populer") ? state.category : "Bisnis";
+            grid.innerHTML = `
+                <div class="empty-state">
+                    <h3>${state.search.trim() ? "Produk tidak ditemukan" : `Belum ada produk di kategori ${ctx.esc(state.category)}`}</h3>
+                    <p>${state.search.trim()
+                        ? "Coba kata kunci lain atau kembali melihat semua kategori."
+                        : "Jadilah penjual pertama yang mengunggah produk digital di kategori ini."}</p>
+                    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary btn-sm" id="emptyStartSellBtn">Mulai Jual Produk</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="resetFilterBtn">Lihat Semua Kategori</button>
+                    </div>
+                </div>
+            `;
+            document.getElementById("emptyStartSellBtn")?.addEventListener("click", () => openSellModal(presetCat));
+            document.getElementById("resetFilterBtn")?.addEventListener("click", () => {
+                state.search = "";
+                const inline = document.getElementById("catalogSearchInput");
+                const header = document.getElementById("headerSearchInput");
+                if (inline) inline.value = "";
+                if (header) header.value = "";
+                selectCategory("Semua", false);
+            });
+            if (pagEl) pagEl.innerHTML = "";
+            return;
+        }
+
+        grid.innerHTML = pageItems.map(p => buildProductCardHtml(p, ctx)).join("");
+        bindProductCardEvents(grid);
+
+        // Pagination
+        if (pagEl) {
+            if (totalPages <= 1) {
+                pagEl.innerHTML = "";
+            } else {
+                let html = `<button type="button" class="page-btn" data-page="${state.page - 1}" ${state.page === 1 ? "disabled" : ""} aria-label="Halaman sebelumnya">&larr;</button>`;
+                for (let i = 1; i <= totalPages; i++) {
+                    html += `<button type="button" class="page-btn ${i === state.page ? "active" : ""}" data-page="${i}">${i}</button>`;
+                }
+                html += `<button type="button" class="page-btn" data-page="${state.page + 1}" ${state.page === totalPages ? "disabled" : ""} aria-label="Halaman berikutnya">&rarr;</button>`;
+                pagEl.innerHTML = html;
+
+                pagEl.querySelectorAll("[data-page]").forEach(btn => {
+                    btn.addEventListener("click", () => {
+                        const target = Number(btn.dataset.page);
+                        if (target >= 1 && target <= totalPages) {
+                            state.page = target;
+                            renderCatalog();
+                            document.getElementById("katalog")?.scrollIntoView({ behavior: "smooth" });
+                        }
+                    });
+                });
+            }
+        }
+    }
+
+    /* ----------------------------------------------------------------------
+       Product Detail Modal
+    ---------------------------------------------------------------------- */
+    function openProductDetail(productId) {
+        const p = getAllProducts().find(item => String(item.id) === String(productId));
+        const modal = document.getElementById("detailModal");
+        const body = document.getElementById("detailModalBody");
+        if (!p || !modal || !body) return;
+
+        const esc = window.EbookHubAuth?.escapeHtml || (s => s);
+        const verSvg = window.EbookHubAuth?.VERIFIED_ICON_SVG || "";
+        const disc = getDiscountPercent(p.price, p.originalPrice);
+        const user = window.EbookHubAuth?.getCurrentUser();
+        const isOwn = user && p.sellerEmail && p.sellerEmail.toLowerCase() === user.email.toLowerCase();
+        const isOwned = window.EbookHubAuth?.getOwnedProductIds().has(String(p.id));
+        const ownedLink = isOwned ? window.EbookHubAuth?.getOwnedProductLink(p.id) : null;
+
+        const gallery = Array.isArray(p.images) && p.images.length ? p.images : [p.image];
+
+        body.innerHTML = `
+            <div class="detail-modal-grid">
+                <div>
+                    <div class="detail-modal-img">
+                        <img id="detailMainImg" src="${esc(gallery[0])}" alt="${esc(p.title)}">
+                    </div>
+                    ${gallery.length > 1 ? `
+                        <div class="detail-thumbs" id="detailThumbs">
+                            ${gallery.map((src, idx) => `
+                                <button type="button" class="detail-thumb-btn ${idx === 0 ? "active" : ""}" data-thumb-src="${esc(src)}" aria-label="Foto ${idx + 1}">
+                                    <img src="${esc(src)}" alt="Foto ${idx + 1}">
+                                </button>
+                            `).join("")}
+                        </div>
+                    ` : ""}
+                    <div class="detail-specs">
+                        <div><span>Format</span><strong>${esc(p.format || p.type)}</strong></div>
+                        <div><span>Isi / Ukuran</span><strong>${esc(p.pages || p.size || "File Digital")}</strong></div>
+                        <div><span>Penjual</span><strong style="display:inline-flex;align-items:center;gap:4px;">${esc(p.seller || "EbookHub")} ${p.sellerVerified !== false ? verSvg : ""}</strong></div>
+                        <div><span>Pengiriman</span><strong style="color:var(--brand);">Instan di Akun</strong></div>
+                    </div>
+                </div>
+                <div>
+                    <span class="section-kicker">${esc(p.category)}</span>
+                    <h2 style="font-family:var(--font-serif);font-size:1.55rem;line-height:1.22;margin:6px 0 8px;">${esc(p.title)}</h2>
+                    <div style="font-size:0.85rem;color:var(--muted);margin-bottom:14px;">
+                        <strong style="color:var(--ink);">&#9733; ${Number(p.rating || 5).toFixed(1)}</strong> · ${Number(p.sales || 0).toLocaleString("id-ID")} terjual · Akses Permanen
+                    </div>
+                    <p style="font-size:0.92rem;color:var(--ink-2);margin-bottom:18px;line-height:1.65;">${esc(p.description)}</p>
+                    <div style="padding:14px 16px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-sm);margin-bottom:18px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
+                        <strong style="font-size:1.45rem;color:var(--ink);">${formatRupiah(p.price)}</strong>
+                        ${p.originalPrice > p.price ? `<span class="price-old">${formatRupiah(p.originalPrice)}</span>` : ""}
+                        ${disc > 0 ? `<span class="badge-discount">Hemat ${disc}%</span>` : ""}
+                    </div>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                        ${isOwn
+                            ? `<button type="button" class="btn btn-secondary" style="flex:1;" id="detailEditOwnBtn">Edit Produk Ini</button>`
+                            : isOwned
+                                ? `<a href="${esc(ownedLink || p.drive || "#")}" target="_blank" rel="noopener" class="btn btn-primary" style="flex:1;">Akses File Produk</a>`
+                                : `
+                                    <button type="button" class="btn btn-primary" style="flex:1;" id="detailBuyBtn">Beli Sekarang</button>
+                                    <button type="button" class="btn btn-secondary" id="detailAddCartBtn">+ Keranjang</button>
+                                `
+                        }
+                        <a href="detail.html?slug=${encodeURIComponent(p.slug || p.id)}" class="btn btn-ghost btn-sm">Halaman Penuh</a>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        body.querySelectorAll("[data-thumb-src]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const mainImg = document.getElementById("detailMainImg");
+                if (mainImg) mainImg.src = btn.dataset.thumbSrc;
+                body.querySelectorAll("[data-thumb-src]").forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+            });
+        });
+
+        document.getElementById("detailBuyBtn")?.addEventListener("click", () => {
+            modal.classList.remove("open");
+            addToCart(p.id, true);
+        });
+        document.getElementById("detailAddCartBtn")?.addEventListener("click", () => {
+            addToCart(p.id, false);
+        });
+        document.getElementById("detailEditOwnBtn")?.addEventListener("click", () => {
+            modal.classList.remove("open");
+            openEditProductModal(p.id);
+        });
+
+        modal.classList.add("open");
+    }
+
+    /* ----------------------------------------------------------------------
+       Cart Drawer & Checkout
+    ---------------------------------------------------------------------- */
+    function openCartDrawer() {
+        renderCartDrawer();
+        document.getElementById("cartDrawerBackdrop")?.classList.add("open");
+    }
+
+    function closeCartDrawer() {
+        document.getElementById("cartDrawerBackdrop")?.classList.remove("open");
+    }
+
+    function renderCartDrawer() {
+        const listEl = document.getElementById("cartItemsList");
+        const totalEl = document.getElementById("cartTotalPrice");
+        const footerEl = document.getElementById("cartFooter");
+        if (!listEl) return;
+
+        const cart = getCart();
+        const esc = window.EbookHubAuth?.escapeHtml || (s => s);
+
+        if (!cart.length) {
+            listEl.innerHTML = `
+                <div style="text-align:center;padding:56px 16px;color:var(--muted);">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin:0 auto 12px;opacity:0.5;" aria-hidden="true">
+                        <circle cx="9" cy="21" r="1"></circle>
+                        <circle cx="20" cy="21" r="1"></circle>
+                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                    </svg>
+                    <strong style="display:block;color:var(--ink);margin-bottom:4px;">Keranjang masih kosong</strong>
+                    <p style="font-size:0.86rem;">Tambahkan produk digital dari katalog untuk melanjutkan ke pembayaran.</p>
+                </div>
+            `;
+            if (footerEl) footerEl.style.display = "none";
+            return;
+        }
+
+        if (footerEl) footerEl.style.display = "block";
+        const total = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
+        if (totalEl) totalEl.textContent = formatRupiah(total);
+
+        listEl.innerHTML = cart.map(item => `
+            <div class="cart-item">
+                <img src="${esc(item.image)}" alt="${esc(item.title)}">
+                <div class="cart-item-info">
+                    <h4>${esc(item.title)}</h4>
+                    <div style="font-size:0.75rem;color:var(--muted);">${esc(item.type || "Produk Digital")}</div>
+                    <div class="cart-price">${formatRupiah(item.price)}</div>
+                </div>
+                <button type="button" class="btn-danger-soft" data-remove-cart="${item.id}" aria-label="Hapus dari keranjang">&times;</button>
+            </div>
+        `).join("");
+
+        listEl.querySelectorAll("[data-remove-cart]").forEach(btn => {
+            btn.addEventListener("click", () => removeFromCart(btn.dataset.removeCart));
+        });
+    }
+
+    async function processCheckout() {
+        const cart = getCart();
+        if (!cart.length) return;
+
+        const user = window.EbookHubAuth?.getCurrentUser();
+        if (!user) {
+            closeCartDrawer();
+            window.EbookHubAuth?.showToast("Masuk atau daftar akun terlebih dahulu untuk menyelesaikan pembelian.", "info");
+            window.EbookHubAuth?.openAuthModal("login", () => {
+                openCartDrawer();
+            });
+            return;
+        }
+
+        const btn = document.getElementById("checkoutBtn");
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = "Memproses pesanan...";
+        }
+
+        try {
+            const total = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
+            const order = {
+                id: "EH" + String(Date.now()).slice(-6),
+                date: new Date().toISOString(),
+                userEmail: user.email,
+                userName: user.name,
+                paymentMethod: state.paymentMethod,
+                total,
+                items: cart
+            };
+
+            await window.EbookHubAuth.saveOrder(order);
+            saveCart([]);
+            closeCartDrawer();
+            renderCatalog();
+            window.EbookHubAuth.showToast("Pembayaran berhasil. File produk tersedia di menu Pembelian.", "success");
+            window.EbookHubAuth.openAccountModal("orders");
+        } catch (err) {
+            window.EbookHubAuth?.showToast("Gagal memproses pesanan: " + err.message, "error");
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = "Bayar & Akses File";
+            }
+        }
+    }
+
+    /* ----------------------------------------------------------------------
+       Sell / Edit Digital Product Modal (Verified Sellers Only)
+    ---------------------------------------------------------------------- */
+    function openSellModal(presetCategory = null) {
+        const user = window.EbookHubAuth?.getCurrentUser();
+        if (!user) {
+            window.EbookHubAuth?.showToast("Masuk akun terlebih dahulu untuk mulai berjualan.", "info");
+            window.EbookHubAuth?.openAuthModal("register", () => {
+                openSellModal(presetCategory);
+            });
+            return;
+        }
+
+        if (!window.EbookHubAuth?.isVerifiedSeller(user.email)) {
+            const ver = window.EbookHubAuth?.getSellerVerification(user.email);
+            window.EbookHubAuth?.showToast(
+                ver.status === "pending"
+                    ? "Verifikasi penjual Anda masih ditinjau. Selesaikan verifikasi terlebih dahulu."
+                    : "Lengkapi verifikasi penjual (profil toko, rekening & OTP) sebelum menerbitkan produk.",
+                "info"
+            );
+            window.EbookHubAuth?.openSellerVerificationModal(() => {
+                openSellModal(presetCategory);
+            });
+            return;
+        }
+
+        const ver = window.EbookHubAuth.getSellerVerification(user.email);
+        const form = document.getElementById("sellProductForm");
+        form?.reset();
+        sellPhotoList = [];
+        renderSellPhotosGrid();
+        document.getElementById("sellEditId").value = "";
+        if (typeof presetCategory === "string" && presetCategory) {
+            const sel = document.getElementById("sellCategory");
+            if (sel && Array.from(sel.options).some(o => o.value === presetCategory)) {
+                sel.value = presetCategory;
+            }
+        }
+        document.getElementById("sellModalTitle").textContent = "Terbitkan Produk Digital";
+        document.getElementById("sellModalSubtitle").textContent = "Lengkapi detail produk agar pembeli memahami isi materi sebelum membeli.";
+        document.getElementById("sellSubmitBtn").textContent = "Terbitkan Produk";
+        document.getElementById("sellFormError").textContent = "";
+        document.getElementById("sellStoreBadge").innerHTML = `
+            <span class="badge-status badge-verified">${window.EbookHubAuth.VERIFIED_ICON_SVG} Toko Terverifikasi: ${window.EbookHubAuth.escapeHtml(ver.storeName || user.name)}</span>
+        `;
+        document.getElementById("sellModal")?.classList.add("open");
+    }
+
+    function openEditProductModal(productId) {
+        const user = window.EbookHubAuth?.getCurrentUser();
+        if (!user) return;
+        const prod = getAllProducts().find(p => String(p.id) === String(productId) && (p.sellerId === user.id || p.sellerEmail?.toLowerCase() === user.email.toLowerCase()));
+        if (!prod) return;
+
+        const ver = window.EbookHubAuth.getSellerVerification(user.email);
+        const existingImgs = Array.isArray(prod.images) && prod.images.length ? prod.images : (prod.image ? [prod.image] : []);
+        sellPhotoList = existingImgs.slice(0, MAX_PRODUCT_PHOTOS).map(url => ({ url, preview: url }));
+        renderSellPhotosGrid();
+
+        document.getElementById("sellEditId").value = String(prod.id);
+        document.getElementById("sellTitle").value = prod.title || "";
+        document.getElementById("sellCategory").value = prod.category || "Bisnis";
+        document.getElementById("sellType").value = prod.type || "";
+        document.getElementById("sellPrice").value = prod.price || "";
+        document.getElementById("sellOriginalPrice").value = prod.originalPrice || "";
+        document.getElementById("sellDrive").value = prod.drive || "";
+        document.getElementById("sellDesc").value = prod.description || "";
+        document.getElementById("sellFormError").textContent = "";
+        document.getElementById("sellModalTitle").textContent = "Edit Produk Digital";
+        document.getElementById("sellModalSubtitle").textContent = "Perbarui informasi atau harga produk Anda.";
+        document.getElementById("sellSubmitBtn").textContent = "Simpan Perubahan";
+        document.getElementById("sellStoreBadge").innerHTML = `
+            <span class="badge-status badge-verified">${window.EbookHubAuth.VERIFIED_ICON_SVG} Toko Terverifikasi: ${window.EbookHubAuth.escapeHtml(ver.storeName || user.name)}</span>
+        `;
+        document.getElementById("sellModal")?.classList.add("open");
+    }
+
+    window.openSellModal = openSellModal;
+    window.openEditProductModal = openEditProductModal;
+
+    /* ----------------------------------------------------------------------
+       Initialization
+    ---------------------------------------------------------------------- */
+    document.addEventListener("DOMContentLoaded", () => {
+        updateCartBadge();
+        renderCatalog();
+
+        const navbar = document.getElementById("navbar");
+        window.addEventListener("scroll", () => {
+            navbar?.classList.toggle("scrolled", window.scrollY > 8);
+        });
+
+        // Mobile Drawer
+        const mobileDrawer = document.getElementById("mobileDrawer");
+        document.getElementById("openMobileMenu")?.addEventListener("click", () => mobileDrawer?.classList.add("open"));
+        document.getElementById("closeMobileMenu")?.addEventListener("click", () => mobileDrawer?.classList.remove("open"));
+        document.getElementById("closeMobileBackdrop")?.addEventListener("click", () => mobileDrawer?.classList.remove("open"));
+        document.querySelectorAll(".mob-link").forEach(link => {
+            link.addEventListener("click", () => mobileDrawer?.classList.remove("open"));
+        });
+
+        // Header Search
+        document.getElementById("headerSearchForm")?.addEventListener("submit", e => {
+            e.preventDefault();
+            const q = document.getElementById("headerSearchInput").value;
+            state.search = q;
+            state.page = 1;
+            const inlineInput = document.getElementById("catalogSearchInput");
+            if (inlineInput) inlineInput.value = q;
+            renderCatalog();
+            document.getElementById("katalog")?.scrollIntoView({ behavior: "smooth" });
+        });
+
+        // Inline Search & Sort
+        document.getElementById("catalogSearchInput")?.addEventListener("input", e => {
+            state.search = e.target.value;
+            state.page = 1;
+            renderCatalog();
+        });
+
+        document.getElementById("catalogSort")?.addEventListener("change", e => {
+            state.sort = e.target.value;
+            state.page = 1;
+            renderCatalog();
+        });
+
+        // Category Tabs
+        document.querySelectorAll(".cat-pill").forEach(btn => {
+            btn.addEventListener("click", () => selectCategory(btn.dataset.cat, false));
+        });
+
+        // Footer Category Shortcuts
+        document.querySelectorAll("[data-footer-cat]").forEach(link => {
+            link.addEventListener("click", () => selectCategory(link.dataset.footerCat, false));
+        });
+
+        // Cart Drawer
+        document.getElementById("openCartBtn")?.addEventListener("click", openCartDrawer);
+        document.getElementById("closeCartBtn")?.addEventListener("click", closeCartDrawer);
+        document.getElementById("cartDrawerBackdrop")?.addEventListener("click", e => {
+            if (e.target.id === "cartDrawerBackdrop") closeCartDrawer();
+        });
+
+        document.querySelectorAll(".pay-option").forEach(btn => {
+            btn.addEventListener("click", () => {
+                state.paymentMethod = btn.dataset.pay;
+                document.querySelectorAll(".pay-option").forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+            });
+        });
+
+        document.getElementById("checkoutBtn")?.addEventListener("click", processCheckout);
+
+        // Detail Modal Close
+        const detailModal = document.getElementById("detailModal");
+        document.getElementById("closeDetailModal")?.addEventListener("click", () => detailModal?.classList.remove("open"));
+        detailModal?.addEventListener("click", e => {
+            if (e.target === detailModal) detailModal.classList.remove("open");
+        });
+
+        // Sell & Verification triggers
+        document.getElementById("heroSellBtn")?.addEventListener("click", () => openSellModal());
+        document.getElementById("openSellModalBtn")?.addEventListener("click", () => openSellModal());
+        document.getElementById("openVerifyDirectBtn")?.addEventListener("click", () => {
+            window.EbookHubAuth?.openSellerVerificationModal(() => openSellModal());
+        });
+        document.getElementById("openSellerAccountBtn")?.addEventListener("click", () => {
+            window.EbookHubAuth?.openAccountModal("selling");
+        });
+
+        const sellModal = document.getElementById("sellModal");
+        document.getElementById("closeSellModal")?.addEventListener("click", () => sellModal?.classList.remove("open"));
+        sellModal?.addEventListener("click", e => {
+            if (e.target === sellModal) sellModal.classList.remove("open");
+        });
+
+        // Multi-Photo Upload (Minimal 1, Maksimal 3 Foto ke Supabase Storage)
+        const photosInput = document.getElementById("sellPhotosInput");
+        photosInput?.addEventListener("change", () => {
+            const files = Array.from(photosInput.files || []);
+            const errEl = document.getElementById("sellFormError");
+            errEl.textContent = "";
+
+            for (const file of files) {
+                if (sellPhotoList.length >= MAX_PRODUCT_PHOTOS) {
+                    window.EbookHubAuth?.showToast(`Maksimal ${MAX_PRODUCT_PHOTOS} foto produk.`, "info");
+                    break;
+                }
+                if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+                    errEl.textContent = "Format foto harus JPG, PNG, atau WebP.";
+                    continue;
+                }
+                if (file.size > 2 * 1024 * 1024) {
+                    errEl.textContent = `Foto "${file.name}" melebihi batas 2 MB.`;
+                    continue;
+                }
+                sellPhotoList.push({
+                    file,
+                    preview: URL.createObjectURL(file)
+                });
+            }
+
+            photosInput.value = "";
+            renderSellPhotosGrid();
+        });
+
+        // Submit Sell / Edit Form (ke Supabase)
+        document.getElementById("sellProductForm")?.addEventListener("submit", async e => {
+            e.preventDefault();
+            const user = window.EbookHubAuth?.getCurrentUser();
+            if (!user || !window.EbookHubAuth?.isVerifiedSeller(user.email)) {
+                sellModal.classList.remove("open");
+                openSellModal();
+                return;
+            }
+
+            const editId = document.getElementById("sellEditId").value.trim();
+            const title = document.getElementById("sellTitle").value.trim();
+            const category = document.getElementById("sellCategory").value;
+            const type = document.getElementById("sellType").value.trim();
+            const price = Number(document.getElementById("sellPrice").value);
+            const originalPrice = Number(document.getElementById("sellOriginalPrice").value) || 0;
+            const drive = document.getElementById("sellDrive").value.trim();
+            const description = document.getElementById("sellDesc").value.trim();
+            const errEl = document.getElementById("sellFormError");
+            const submitBtn = document.getElementById("sellSubmitBtn");
+            errEl.textContent = "";
+
+            if (title.length < 5) {
+                errEl.textContent = "Nama produk minimal 5 karakter.";
+                return;
+            }
+            if (price < 5000) {
+                errEl.textContent = "Harga jual minimal Rp 5.000.";
+                return;
+            }
+            if (!/^https?:\/\/.+/i.test(drive)) {
+                errEl.textContent = "Tautan file harus diawali https:// atau http://.";
+                return;
+            }
+            if (sellPhotoList.length < MIN_PRODUCT_PHOTOS) {
+                errEl.textContent = `Wajib mengunggah minimal ${MIN_PRODUCT_PHOTOS} foto produk.`;
+                return;
+            }
+            if (sellPhotoList.length > MAX_PRODUCT_PHOTOS) {
+                errEl.textContent = `Maksimal ${MAX_PRODUCT_PHOTOS} foto produk.`;
+                return;
+            }
+
+            const ver = window.EbookHubAuth.getSellerVerification(user.email);
+            const storeName = ver.storeName || user.name;
+            const prevBtnText = submitBtn.textContent;
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Mengunggah foto & menyimpan...";
+
+            try {
+                if (editId) {
+                    await window.updateProductInSupabase(editId, {
+                        title,
+                        short_title: title.slice(0, 24),
+                        category,
+                        type,
+                        format: type,
+                        price,
+                        original_price: originalPrice > price ? originalPrice : 0,
+                        seller: storeName,
+                        seller_verified: true,
+                        drive,
+                        description
+                    }, sellPhotoList, user.id);
+
+                    window.EbookHubAuth.showToast("Perubahan produk berhasil disimpan.", "success");
+                } else {
+                    const slugBase = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+                    await window.createProductInSupabase({
+                        slug: `${slugBase}-${String(Date.now()).slice(-4)}`,
+                        title,
+                        short_title: title.slice(0, 24),
+                        category,
+                        type,
+                        format: type,
+                        price,
+                        original_price: originalPrice > price ? originalPrice : 0,
+                        seller_id: user.id,
+                        seller: storeName,
+                        seller_email: user.email,
+                        seller_verified: true,
+                        pages: "File Digital",
+                        size: "Instan",
+                        rating: 5.0,
+                        sales: 0,
+                        drive,
+                        description
+                    }, sellPhotoList);
+
+                    window.EbookHubAuth.showToast("Produk berhasil diterbitkan ke katalog EbookHub.", "success");
+                }
+
+                e.target.reset();
+                sellPhotoList = [];
+                renderSellPhotosGrid();
+                sellModal.classList.remove("open");
+                selectCategory("Semua", true);
+            } catch (err) {
+                errEl.textContent = "Gagal menyimpan produk: " + err.message;
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = prevBtnText;
+            }
+        });
+
+        // Sync catalog on auth or product changes
+        window.addEventListener("ebookhub:productschange", renderCatalog);
+        window.addEventListener("ebookhub:authchange", renderCatalog);
+
+        // FAQ Accordion
+        document.querySelectorAll(".faq-q").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const item = btn.closest(".faq-item");
+                const isOpen = item.classList.contains("open");
+                document.querySelectorAll(".faq-item").forEach(i => i.classList.remove("open"));
+                if (!isOpen) item.classList.add("open");
+            });
+        });
     });
-
-}, {
-
-    threshold: 0.15
-
-});
-
-fadeElements.forEach(element => {
-
-    observer.observe(element);
-
-});
-
-/* ===========================
-   INITIAL LOAD
-=========================== */
-
-document.addEventListener("DOMContentLoaded", () => {
-
-    renderBooks();
-
-});
+})();

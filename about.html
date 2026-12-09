@@ -1,114 +1,79 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-SY6HKRF447"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-SY6HKRF447');
-</script>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tentang Kami | EbookHub</title>
-
-<link rel="stylesheet" href="assets/css/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tentang Kami | EbookHub</title>
+    <link rel="icon" href="favicon.ico">
+    <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-
-<header class="header">
-
-    <div class="container">
-
-        <div class="logo">
-            📚 <span>EbookHub</span>
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a href="index.html" class="brand">
+                <img src="assets/images/logo/logo.webp" alt="Logo EbookHub">
+                <span>EbookHub</span>
+            </a>
+            <nav class="nav-links">
+                <a href="index.html#katalog">Katalog</a>
+                <a href="index.html#jual-produk">Jual Produk</a>
+                <a href="about.html" class="active">Tentang</a>
+                <a href="contact.html">Kontak</a>
+            </nav>
+            <div class="nav-actions">
+                <div class="auth-buttons" id="authNavArea"></div>
+            </div>
         </div>
+    </header>
 
-        <form class="search-box">
-            <input type="text" placeholder="Cari ebook...">
-            <button type="submit">Cari</button>
-        </form>
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-kicker">Tentang EbookHub</span>
+            <h1>Pustaka &amp; Marketplace Produk Digital Indonesia</h1>
+            <p>Menghubungkan penulis, desainer, dan praktisi terverifikasi dengan pembaca serta pembelajar di seluruh Indonesia.</p>
+        </div>
+    </section>
 
-    </div>
+    <main class="container">
+        <div class="content-card">
+            <h2>Tujuan Kami</h2>
+            <p>EbookHub dibangun sebagai ruang jual beli produk digital yang rapi, transparan, dan dapat dipercaya. Pembeli mendapatkan akses file secara instan setelah transaksi, sementara penjual dapat memasarkan karya orisinal mereka dengan identitas toko yang terverifikasi.</p>
 
-</header>
-
-<section class="hero">
-
-    <div class="container">
-
-        <h1>Tentang EbookHub</h1>
-
-        <p>
-            EbookHub adalah platform yang menyediakan berbagai ebook
-            gratis untuk membantu siapa saja belajar, bekerja,
-            mengembangkan keterampilan, dan menambah wawasan.
-        </p>
-
-    </div>
-
-</section>
-
-<section class="about">
-
-    <div class="container">
-
-        <div class="detail-box">
-
-            <h2>Misi Kami</h2>
-
-            <p>
-                Misi kami adalah memberikan akses mudah terhadap berbagai
-                ebook berkualitas sehingga semua orang dapat belajar kapan
-                saja dan di mana saja.
-            </p>
-
-            <h2>Apa yang Tersedia?</h2>
-
+            <h2>Jenis Produk yang Tersedia</h2>
             <ul>
-                <li>📘 Ebook Programming</li>
-                <li>🤖 Ebook Artificial Intelligence (AI)</li>
-                <li>💼 Ebook Bisnis</li>
-                <li>🎨 Ebook Desain</li>
-                <li>📈 Ebook Marketing</li>
-                <li>🎥 Ebook Canva & Kreativitas</li>
+                <li><strong>E-Book &amp; Panduan Praktis:</strong> Bisnis, pemasaran digital, pemrograman, AI, dan produktivitas kerja.</li>
+                <li><strong>Template Desain Siap Edit:</strong> Template Canva untuk media sosial, presentasi, hingga aset video Premiere Pro.</li>
+                <li><strong>E-Course &amp; Modul Video:</strong> Materi pembelajaran terstruktur yang dapat diakses kapan saja.</li>
+                <li><strong>Worksheet &amp; Lembar Kerja Edukasi:</strong> Materi siap cetak untuk anak PAUD, TK, dan SD.</li>
             </ul>
 
-            <h2>Mengapa Ada Iklan?</h2>
+            <h2>Sistem Verifikasi Penjual</h2>
+            <p>Untuk menjaga keamanan pembeli dan mencegah distribusi produk bajakan, setiap pengguna yang ingin menjual produk digital diwajibkan menyelesaikan verifikasi penjual (profil toko, nomor WhatsApp aktif, rekening pencairan dana, serta konfirmasi kode OTP 6 digit).</p>
 
-            <p>
-                Website ini menggunakan iklan untuk membantu biaya
-                operasional seperti hosting, domain, dan pengembangan
-                website sehingga ebook dapat terus dibagikan secara gratis.
-            </p>
-
-            <h2>Terima Kasih</h2>
-
-            <p>
-                Terima kasih telah menggunakan EbookHub.
-                Dukungan Anda membantu kami terus menghadirkan lebih banyak
-                ebook yang bermanfaat bagi semua orang.
-            </p>
-
+            <div style="margin-top:24px;display:flex;gap:10px;flex-wrap:wrap;">
+                <a href="index.html#katalog" class="btn btn-primary">Lihat Katalog</a>
+                <a href="index.html#jual-produk" class="btn btn-secondary">Daftar Jadi Penjual</a>
+            </div>
         </div>
+    </main>
 
-    </div>
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-bottom" style="border-top:none;padding-top:0;">
+                <span>&copy; 2026 EbookHub. Seluruh hak cipta dilindungi.</span>
+                <div style="display:flex;gap:16px;">
+                    <a href="index.html">Beranda</a>
+                    <a href="contact.html">Kontak</a>
+                    <a href="privacy.html">Privasi</a>
+                    <a href="terms.html">Syarat &amp; Ketentuan</a>
+                </div>
+            </div>
+        </div>
+    </footer>
 
-</section>
-
-<footer class="footer">
-
-    <div class="container">
-
-        <p>
-            © 2026 EbookHub. All Rights Reserved.
-        </p>
-
-    </div>
-
-</footer>
-
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-client.js"></script>
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/auth.js"></script>
 </body>
 </html>

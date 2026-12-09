@@ -1,157 +1,84 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-SY6HKRF447"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-SY6HKRF447');
-</script>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>Download Ebook | EbookHub</title>
-
-<link rel="stylesheet" href="assets/css/style.css">
-
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Akses File Produk | EbookHub</title>
+    <link rel="icon" href="favicon.ico">
+    <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a href="index.html" class="brand">
+                <img src="assets/images/logo/logo.webp" alt="Logo EbookHub">
+                <span>EbookHub</span>
+            </a>
+            <nav class="nav-links">
+                <a href="index.html#katalog">Katalog</a>
+                <a href="index.html#jual-produk">Jual Produk</a>
+                <a href="about.html">Tentang</a>
+                <a href="contact.html">Kontak</a>
+            </nav>
+            <div class="nav-actions">
+                <div class="auth-buttons" id="authNavArea"></div>
+            </div>
+        </div>
+    </header>
 
-<!-- Header -->
+    <main class="container" style="padding:48px 20px;">
+        <div class="content-card" style="margin-top:0;max-width:620px;" id="downloadAccessBox">
+            <p>Memuat informasi produk...</p>
+        </div>
+    </main>
 
-<header class="header">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-client.js"></script>
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/auth.js"></script>
+    <script>
+        function renderDownloadAccess() {
+            const params = new URLSearchParams(window.location.search);
+            const id = params.get("id");
+            const box = document.getElementById("downloadAccessBox");
+            const esc = window.EbookHubAuth?.escapeHtml || (s => s);
+            const product = getAllProducts().find(p => String(p.id) === String(id));
 
-<div class="container">
+            if (!product) {
+                box.innerHTML = `
+                    <h2>Produk Tidak Ditemukan</h2>
+                    <p style="margin-bottom:18px;">Tautan produk yang Anda buka tidak valid atau sudah dihapus.</p>
+                    <a href="index.html#katalog" class="btn btn-primary">Kembali ke Katalog</a>
+                `;
+                return;
+            }
 
-<div class="logo">
-
-📚 EbookHub
-
-</div>
-
-<form class="search-box">
-
-<input type="text" placeholder="Cari ebook...">
-
-<button type="submit">Cari</button>
-
-</form>
-
-</div>
-
-</header>
-
-<!-- Download -->
-
-<section class="download-page">
-
-<div class="container">
-
-<div class="download-box">
-
-<h1 id="downloadTitle">Download Ebook</h1>
-
-<p>
-
-Silakan tunggu hitung mundur selesai sebelum tombol download aktif.
-
-</p>
-
-<!-- Informasi Ebook -->
-
-<div class="file-info">
-
-<p><b>Judul</b> : <span id="fileTitle"></span></p>
-
-<p><b>Format</b> : <span id="fileFormat"></span></p>
-
-<p><b>Ukuran</b> : <span id="fileSize"></span></p>
-
-<p><b>Halaman</b> : <span id="filePages"></span></p>
-
-</div>
-
-<!-- Banner Iklan -->
-
-<div class="ads" id="adsContainer">
-
-  <script>
-  atOptions = {
-    'key' : '69fcd5fd56a30742013741f1be4d3c19',
-    'format' : 'iframe',
-    'height' : 50,
-    'width' : 320,
-    'params' : {}
-  };
-</script>
-<script src="https://www.highperformanceformat.com/69fcd5fd56a30742013741f1be4d3c19/invoke.js"></script>
-  
-
-</div>
-
-<!-- Countdown -->
-<div class="download-info">
-
-    <h3>📥 Cara Mengunduh Ebook</h3>
-
-    <ol>
-        <li>Tunggu hitung mundur sampai selesai.</li>
-        <li>Klik tombol <b>Download Sekarang</b>.</li>
-        <li>Halaman sponsor akan terbuka di tab baru.</li>
-        <li>Tutup halaman sponsor atau kembali ke EbookHub.</li>
-        <li>File ebook akan mulai diunduh.</li>
-    </ol>
-
-</div>
-
-<div class="countdown-box">
-
-<p>Download tersedia dalam</p>
-
-<h2 id="countdown">10</h2>
-
-</div>
-
-<div class="download-status" id="downloadStatus">
-    ⏳ Menyiapkan tombol download...
-</div>
-
-<!-- Tombol Download -->
-
-<a
-id="downloadBtn"
-class="download-btn"
-href="#">
-
-Download Sekarang
-
-</a>
-
-</div>
-
-</div>
-
-</section>
-
-<footer>
-
-<div class="container">
-
-<p>
-
-© 2026 EbookHub. All Rights Reserved.
-
-</p>
-
-</div>
-
-</footer>
-
-<script src="assets/js/data.js"></script>
-<script src="assets/js/utils.js"></script>
-<script src="assets/js/download.js"></script>
+            const owned = window.EbookHubAuth?.getOwnedProductIds().has(String(product.id));
+            if (owned) {
+                box.innerHTML = `
+                    <span class="badge-status badge-verified" style="margin-bottom:10px;">Pembelian Terverifikasi</span>
+                    <h2 style="margin-top:0;">${esc(product.title)}</h2>
+                    <p style="margin-bottom:16px;">Produk ini sudah tercatat di akun Anda. Klik tombol di bawah untuk membuka atau mengunduh file.</p>
+                    <div class="detail-specs" style="margin-bottom:18px;">
+                        <div><span>Format</span><strong>${esc(product.format || product.type)}</strong></div>
+                        <div><span>Ukuran / Isi</span><strong>${esc(product.pages || product.size)}</strong></div>
+                    </div>
+                    <a href="${esc(product.drive || "#")}" target="_blank" rel="noopener" class="btn btn-primary btn-lg">Buka &amp; Unduh File</a>
+                `;
+            } else {
+                box.innerHTML = `
+                    <h2 style="margin-top:0;">${esc(product.title)}</h2>
+                    <p style="margin-bottom:16px;">Untuk mengakses tautan file produk digital ini, silakan masuk ke akun Anda dan selesaikan pembelian di halaman detail produk.</p>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                        <a href="detail.html?id=${encodeURIComponent(product.id)}" class="btn btn-primary">Lihat Detail &amp; Beli (${formatRupiah(product.price)})</a>
+                        <a href="index.html#katalog" class="btn btn-secondary">Kembali ke Katalog</a>
+                    </div>
+                `;
+            }
+        }
+        document.addEventListener("DOMContentLoaded", renderDownloadAccess);
+        window.addEventListener("ebookhub:authchange", renderDownloadAccess);
+        window.addEventListener("ebookhub:productschange", renderDownloadAccess);
+    </script>
 </body>
 </html>

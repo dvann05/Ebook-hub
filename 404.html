@@ -1,84 +1,35 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>404 - Halaman Tidak Ditemukan | EbookHub</title>
-
-<meta name="description" content="Maaf, halaman yang Anda cari tidak ditemukan di EbookHub.">
-
-<link rel="stylesheet" href="assets/css/style.css">
-<link rel="icon" href="favicon.ico">
-
-<style>
-.error-page{
-    min-height:100vh;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    text-align:center;
-    padding:30px;
-}
-
-.error-box{
-    max-width:600px;
-}
-
-.error-box h1{
-    font-size:90px;
-    color:#2563eb;
-    margin-bottom:10px;
-}
-
-.error-box h2{
-    margin-bottom:15px;
-}
-
-.error-box p{
-    color:#666;
-    margin-bottom:25px;
-}
-
-.error-btn{
-    display:inline-block;
-    background:#2563eb;
-    color:#fff;
-    padding:14px 28px;
-    border-radius:10px;
-    font-weight:bold;
-    transition:.3s;
-}
-
-.error-btn:hover{
-    background:#1d4ed8;
-}
-</style>
-
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Halaman Tidak Ditemukan | EbookHub</title>
+    <link rel="icon" href="favicon.ico">
+    <link rel="stylesheet" href="assets/css/style.css">
 </head>
-
 <body>
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a href="index.html" class="brand">
+                <img src="assets/images/logo/logo.webp" alt="Logo EbookHub">
+                <span>EbookHub</span>
+            </a>
+            <div class="nav-actions">
+                <div class="auth-buttons" id="authNavArea"></div>
+            </div>
+        </div>
+    </header>
 
-<div class="error-page">
+    <main class="container" style="text-align:center;padding:96px 20px;">
+        <span class="section-kicker">Error 404</span>
+        <h1 style="font-family:var(--font-serif);font-size:clamp(2rem,4vw,2.8rem);margin:8px 0;">Halaman Tidak Ditemukan</h1>
+        <p style="color:var(--muted);max-width:440px;margin:0 auto 24px;">Halaman yang Anda buka mungkin telah dipindahkan atau sudah tidak tersedia di EbookHub.</p>
+        <a href="index.html" class="btn btn-primary btn-lg">Kembali ke Beranda</a>
+    </main>
 
-    <div class="error-box">
-
-        <h1>404</h1>
-
-        <h2>Halaman Tidak Ditemukan</h2>
-
-        <p>
-            Maaf, halaman yang Anda cari mungkin telah dipindahkan,
-            dihapus, atau URL yang dimasukkan salah.
-        </p>
-
-        <a href="index.html" class="error-btn">
-            Kembali ke Beranda
-        </a>
-
-    </div>
-
-</div>
-
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-client.js"></script>
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/auth.js"></script>
 </body>
 </html>

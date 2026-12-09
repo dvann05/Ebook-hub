@@ -1,47 +1,113 @@
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-SY6HKRF447"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kategori Produk | EbookHub</title>
+    <link rel="icon" href="favicon.ico">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a href="index.html" class="brand">
+                <img src="assets/images/logo/logo.webp" alt="Logo EbookHub">
+                <span>EbookHub</span>
+            </a>
+            <nav class="nav-links">
+                <a href="index.html#katalog" class="active">Katalog</a>
+                <a href="index.html#jual-produk">Jual Produk</a>
+                <a href="about.html">Tentang</a>
+                <a href="contact.html">Kontak</a>
+            </nav>
+            <div class="nav-actions">
+                <div class="auth-buttons" id="authNavArea"></div>
+            </div>
+        </div>
+    </header>
 
-  gtag('config', 'G-SY6HKRF447');
-</script>
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-kicker">Kategori</span>
+            <h1 id="categoryTitle">Semua Kategori</h1>
+            <p id="categoryText">Menampilkan produk digital dari kreator terverifikasi.</p>
+        </div>
+    </section>
 
-const params = new URLSearchParams(window.location.search);
+    <main class="container" style="padding:36px 20px 64px;">
+        <div class="product-grid" id="categoryGrid"></div>
+    </main>
 
-const category = params.get("name") || "";
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-bottom" style="border-top:none;padding-top:0;">
+                <span>&copy; 2026 EbookHub. Seluruh hak cipta dilindungi.</span>
+                <a href="index.html">Beranda</a>
+            </div>
+        </div>
+    </footer>
 
-const title = document.getElementById("categoryTitle");
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-client.js"></script>
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/auth.js"></script>
+    <script>
+        function renderCategoryPage() {
+            const params = new URLSearchParams(window.location.search);
+            const category = params.get("name") || "Semua";
+            const titleEl = document.getElementById("categoryTitle");
+            const textEl = document.getElementById("categoryText");
+            const grid = document.getElementById("categoryGrid");
+            const esc = window.EbookHubAuth?.escapeHtml || (s => s);
+            const verSvg = window.EbookHubAuth?.VERIFIED_ICON_SVG || "";
 
-const text = document.getElementById("categoryText");
+            const all = getAllProducts();
+            const list = category === "Semua"
+                ? all
+                : all.filter(p => (p.category || "").toLowerCase().includes(category.toLowerCase()));
 
-const grid = document.getElementById("categoryGrid");
+            titleEl.textContent = category === "Semua" ? "Semua Produk Digital" : category;
+            textEl.textContent = `Menampilkan ${list.length} produk dalam kategori ini.`;
+            document.title = `${titleEl.textContent} | EbookHub`;
 
-title.textContent = category;
+            if (!list.length) {
+                grid.innerHTML = `
+                    <div class="empty-state">
+                        <h3>Belum ada produk pada kategori ini</h3>
+                        <p>Jelajahi kategori lain di katalog utama EbookHub.</p>
+                        <a href="index.html#katalog" class="btn btn-primary btn-sm">Lihat Semua Produk</a>
+                    </div>
+                `;
+                return;
+            }
 
-text.textContent = `Kategori: ${category}`;
-
-let html = "";
-
-ebooks.forEach(ebook => {
-
-    if(ebook.category === category){
-
-        html += createEbookCard(ebook);
-
-    }
-
-});
-
-if(html === ""){
-
-    html = `
-    <p style="text-align:center;">
-        Belum ada ebook pada kategori ini.
-    </p>
-    `;
-
-}
-
-grid.innerHTML = html;
+            grid.innerHTML = list.map(p => `
+                <article class="product-card">
+                    <a href="detail.html?slug=${encodeURIComponent(p.slug || p.id)}" class="product-thumb">
+                        <img src="${esc(p.image)}" alt="${esc(p.title)}" loading="lazy">
+                        <div class="product-badges">
+                            <span class="badge-cat">${esc(p.category)}</span>
+                        </div>
+                    </a>
+                    <div class="product-body">
+                        <div class="product-type">
+                            <span>${esc(p.type || p.format)}</span>
+                            <span class="seller-chip">${esc(p.seller || "EbookHub")} ${p.sellerVerified !== false ? verSvg : ""}</span>
+                        </div>
+                        <a href="detail.html?slug=${encodeURIComponent(p.slug || p.id)}" class="product-title">${esc(p.title)}</a>
+                        <p class="product-desc">${esc(p.description)}</p>
+                        <div class="product-price-row">
+                            <span class="price-now">${formatRupiah(p.price)}</span>
+                        </div>
+                        <div class="product-actions">
+                            <a href="detail.html?slug=${encodeURIComponent(p.slug || p.id)}" class="btn btn-primary btn-sm">Lihat Detail</a>
+                        </div>
+                    </div>
+                </article>
+            `).join("");
+        }
+        document.addEventListener("DOMContentLoaded", renderCategoryPage);
+        window.addEventListener("ebookhub:productschange", renderCategoryPage);
+    </script>
+</body>
+</html>
