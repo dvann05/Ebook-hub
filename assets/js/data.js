@@ -51,13 +51,68 @@ async function fetchProductsFromSupabase() {
     return PRODUCTS_CACHE;
 }
 
+async function compressImageToSquareWebp(file, maxSize = 800, quality = 0.84) {
+    return new Promise((resolve, reject) => {
+        const objUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+                const sx = Math.floor(((img.naturalWidth || img.width) - side) / 2);
+                const sy = Math.floor(((img.naturalHeight || img.height) - side) / 2);
+                const target = Math.min(maxSize, side);
+
+                const canvas = document.createElement("canvas");
+                canvas.width = target;
+                canvas.height = target;
+                const ctx = canvas.getContext("2d");
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = "high";
+                ctx.fillStyle = "#faf8f5";
+                ctx.fillRect(0, 0, target, target);
+                ctx.drawImage(img, sx, sy, side, side, 0, 0, target, target);
+
+                URL.revokeObjectURL(objUrl);
+
+                canvas.toBlob(blob => {
+                    if (blob && blob.type === "image/webp") {
+                        resolve(new File([blob], "cover.webp", { type: "image/webp" }));
+                        return;
+                    }
+                    // Fallback ke JPEG jika browser tidak mendukung WebP encoding
+                    canvas.toBlob(jpgBlob => {
+                        if (jpgBlob) {
+                            resolve(new File([jpgBlob], "cover.jpg", { type: "image/jpeg" }));
+                        } else {
+                            resolve(file);
+                        }
+                    }, "image/jpeg", quality);
+                }, "image/webp", quality);
+            } catch (err) {
+                URL.revokeObjectURL(objUrl);
+                reject(err);
+            }
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(objUrl);
+            reject(new Error("Gagal membaca file gambar."));
+        };
+        img.src = objUrl;
+    });
+}
+
 async function uploadCoverToSupabase(file, userId) {
     if (!window.sb || !file) return null;
-    const ext = (file.name.split(".").pop() || "webp").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const optimized = await compressImageToSquareWebp(file, 800, 0.84);
+    const ext = optimized.type === "image/webp" ? "webp" : "jpg";
     const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const { error } = await window.sb.storage
         .from("product-covers")
-        .upload(path, file, { cacheControl: "3600", upsert: false });
+        .upload(path, optimized, {
+            cacheControl: "31536000",
+            contentType: optimized.type,
+            upsert: false
+        });
 
     if (error) {
         throw new Error("Gagal mengunggah cover: " + error.message);

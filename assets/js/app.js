@@ -889,8 +889,8 @@
                     errEl.textContent = "Format foto harus JPG, PNG, atau WebP.";
                     continue;
                 }
-                if (file.size > 2 * 1024 * 1024) {
-                    errEl.textContent = `Foto "${file.name}" melebihi batas 2 MB.`;
+                if (file.size > 10 * 1024 * 1024) {
+                    errEl.textContent = `Foto "${file.name}" melebihi batas 10 MB.`;
                     continue;
                 }
                 sellPhotoList.push({

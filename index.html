@@ -501,7 +501,7 @@
                     <label for="sellPhotosInput">Foto Produk (Minimal 1, Maksimal 3 Foto · Rasio 1:1) *</label>
                     <input type="file" id="sellPhotosInput" class="sr-only" accept="image/jpeg,image/png,image/webp" multiple>
                     <div class="photo-upload-grid" id="sellPhotosGrid"></div>
-                    <span class="form-hint">Format JPG, PNG, atau WebP (maks. 2 MB per foto). Foto pertama menjadi cover utama di katalog.</span>
+                    <span class="form-hint">Format JPG, PNG, atau WebP (maks. 10 MB). Otomatis dipotong 1:1 (800&times;800) &amp; dikompres ke WebP ringan sebelum disimpan.</span>
                 </div>
 
                 <div class="form-group">
@@ -517,8 +517,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/supabase-client.js?v=4"></script>
-    <script src="assets/js/data.js?v=4"></script>
+    <script src="assets/js/data.js?v=5"></script>
     <script src="assets/js/auth.js?v=5"></script>
-    <script src="assets/js/app.js?v=4"></script>
+    <script src="assets/js/app.js?v=5"></script>
 </body>
 </html>
