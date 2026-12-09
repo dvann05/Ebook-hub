@@ -206,7 +206,9 @@
         document.getElementById("sellType").value = prod.type || "";
         document.getElementById("sellPrice").value = prod.price || "";
         document.getElementById("sellOriginalPrice").value = prod.originalPrice || "";
-        document.getElementById("sellDrive").value = prod.drive || "";
+        const driveInput = document.getElementById("sellDrive");
+        driveInput.value = "";
+        driveInput.placeholder = "Memuat tautan file aman...";
         document.getElementById("sellDesc").value = prod.description || "";
         document.getElementById("sellFormError").textContent = "";
         document.getElementById("sellModalTitle").textContent = "Edit Produk Digital";
@@ -216,6 +218,18 @@
             <span class="badge-status badge-verified">${window.EbookHubAuth.VERIFIED_ICON_SVG} Toko Terverifikasi: ${esc(ver.storeName || user.name)}</span>
         `;
         document.getElementById("sellModal")?.classList.add("open");
+
+        if (typeof window.getSecureProductFileUrl === "function") {
+            window.getSecureProductFileUrl(prod.id).then(secureUrl => {
+                if (document.getElementById("sellEditId")?.value === String(prod.id)) {
+                    driveInput.value = secureUrl || prod.drive || "";
+                    driveInput.placeholder = "https://drive.google.com/...";
+                }
+            });
+        } else {
+            driveInput.value = prod.drive || "";
+            driveInput.placeholder = "https://drive.google.com/...";
+        }
     }
 
     /* ----------------------------------------------------------------------
@@ -274,7 +288,7 @@
                         <div><span>Format</span><strong>${esc(p.format || p.type)}</strong></div>
                         <div><span>Tanggal Terbit</span><strong>${esc(formatDateId(p.published))}</strong></div>
                         <div><span>Penjual</span><strong style="display:inline-flex;align-items:center;gap:4px;">${esc(p.seller || "Toko Anda")} ${verSvg}</strong></div>
-                        <div><span>Tautan File</span><a href="${esc(safeUrl(p.drive, true))}" target="_blank" rel="noopener noreferrer" style="color:var(--brand);font-weight:600;text-decoration:underline;">Buka Tautan</a></div>
+                        <div><span>Tautan File</span><button type="button" id="spOpenSecureFileBtn" style="color:var(--brand);font-weight:600;text-decoration:underline;">Buka Tautan (Terlindungi)</button></div>
                     </div>
                 </div>
                 <div>
@@ -309,6 +323,11 @@
         body.querySelector("#spEditBtn")?.addEventListener("click", () => {
             modal.classList.remove("open");
             openEditProductModal(p.id);
+        });
+        body.querySelector("#spOpenSecureFileBtn")?.addEventListener("click", () => {
+            if (typeof window.openSecureProductFile === "function") {
+                window.openSecureProductFile(p.id, p.drive || null);
+            }
         });
 
         modal.classList.add("open");

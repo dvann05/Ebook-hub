@@ -126,8 +126,7 @@
             title: product.title,
             price: product.price,
             image: product.image,
-            type: product.type || product.format,
-            drive: product.drive
+            type: product.type || product.format
         });
         saveCart(cart);
         window.EbookHubAuth?.showToast(`"${product.shortTitle || product.title}" ditambahkan ke keranjang.`, "success");
@@ -194,7 +193,7 @@
             `;
         } else if (isOwned) {
             actionHtml = `
-                <a href="${esc(safeUrl(ownedLink || p.drive, true))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Akses File</a>
+                <button type="button" class="btn btn-primary btn-sm" data-access-file="${p.id}" data-fallback-url="${esc(ownedLink || "")}">Akses File</button>
             `;
         } else {
             actionHtml = `
@@ -257,6 +256,13 @@
         });
         root.querySelectorAll("[data-edit-own]").forEach(btn => {
             btn.addEventListener("click", () => openEditProductModal(btn.dataset.editOwn));
+        });
+        root.querySelectorAll("[data-access-file]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                if (typeof window.openSecureProductFile === "function") {
+                    window.openSecureProductFile(btn.dataset.accessFile, btn.dataset.fallbackUrl || null);
+                }
+            });
         });
     }
 
@@ -554,7 +560,7 @@
                         ${isOwn
                             ? `<button type="button" class="btn btn-secondary" style="flex:1;" id="detailEditOwnBtn">Edit Produk Ini</button>`
                             : isOwned
-                                ? `<a href="${esc(safeUrl(ownedLink || p.drive, true))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="flex:1;">Akses File Produk</a>`
+                                ? `<button type="button" class="btn btn-primary" style="flex:1;" id="detailAccessFileBtn">Akses File Produk</button>`
                                 : `
                                     <button type="button" class="btn btn-primary" style="flex:1;" id="detailBuyBtn">Beli Sekarang</button>
                                     <button type="button" class="btn btn-secondary" id="detailAddCartBtn">+ Keranjang</button>
@@ -585,6 +591,11 @@
         document.getElementById("detailEditOwnBtn")?.addEventListener("click", () => {
             modal.classList.remove("open");
             openEditProductModal(p.id);
+        });
+        document.getElementById("detailAccessFileBtn")?.addEventListener("click", () => {
+            if (typeof window.openSecureProductFile === "function") {
+                window.openSecureProductFile(p.id, ownedLink || null);
+            }
         });
 
         modal.classList.add("open");
@@ -779,7 +790,9 @@
         document.getElementById("sellType").value = prod.type || "";
         document.getElementById("sellPrice").value = prod.price || "";
         document.getElementById("sellOriginalPrice").value = prod.originalPrice || "";
-        document.getElementById("sellDrive").value = prod.drive || "";
+        const driveInput = document.getElementById("sellDrive");
+        driveInput.value = "";
+        driveInput.placeholder = "Memuat tautan file aman...";
         document.getElementById("sellDesc").value = prod.description || "";
         document.getElementById("sellFormError").textContent = "";
         document.getElementById("sellModalTitle").textContent = "Edit Produk Digital";
@@ -789,6 +802,18 @@
             <span class="badge-status badge-verified">${window.EbookHubAuth.VERIFIED_ICON_SVG} Toko Terverifikasi: ${window.EbookHubAuth.escapeHtml(ver.storeName || user.name)}</span>
         `;
         document.getElementById("sellModal")?.classList.add("open");
+
+        if (typeof window.getSecureProductFileUrl === "function") {
+            window.getSecureProductFileUrl(prod.id).then(secureUrl => {
+                if (document.getElementById("sellEditId")?.value === String(prod.id)) {
+                    driveInput.value = secureUrl || prod.drive || "";
+                    driveInput.placeholder = "https://drive.google.com/...";
+                }
+            });
+        } else {
+            driveInput.value = prod.drive || "";
+            driveInput.placeholder = "https://drive.google.com/...";
+        }
     }
 
     window.openSellModal = openSellModal;

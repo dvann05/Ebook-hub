@@ -27,18 +27,29 @@ function mapDbProduct(row) {
         isCommunity: true,
         image: row.image,
         images: Array.isArray(row.images) && row.images.length ? row.images : (row.image ? [row.image] : []),
-        drive: row.drive,
+        drive: null,
         published: row.published || (row.created_at || "").slice(0, 10),
         description: row.description
     };
 }
 
+const PUBLIC_PRODUCT_COLUMNS = "id, slug, title, short_title, category, type, format, price, original_price, seller_id, seller, seller_email, seller_verified, pages, size, rating, sales, image, images, description, published, created_at";
+
 async function fetchProductsFromSupabase() {
     if (!window.sb) return PRODUCTS_CACHE;
-    const { data, error } = await window.sb
+    let { data, error } = await window.sb
         .from("products")
-        .select("*")
+        .select(PUBLIC_PRODUCT_COLUMNS)
         .order("created_at", { ascending: false });
+
+    if (error && /column .*images.* does not exist/i.test(error.message)) {
+        const retry = await window.sb
+            .from("products")
+            .select(PUBLIC_PRODUCT_COLUMNS.replace("images, ", ""))
+            .order("created_at", { ascending: false });
+        data = retry.data;
+        error = retry.error;
+    }
 
     if (error) {
         console.warn("[EbookHub] Gagal memuat produk dari Supabase:", error.message);
@@ -49,6 +60,81 @@ async function fetchProductsFromSupabase() {
     PRODUCTS_LOADED = true;
     window.dispatchEvent(new CustomEvent("ebookhub:productschange", { detail: PRODUCTS_CACHE }));
     return PRODUCTS_CACHE;
+}
+
+/* --------------------------------------------------------------------------
+   Secure Product File Access (Dilindungi RLS Supabase di public.product_files)
+   -------------------------------------------------------------------------- */
+async function getSecureProductFileUrl(productId) {
+    if (!window.sb || !productId) return null;
+    const { data, error } = await window.sb
+        .from("product_files")
+        .select("file_url")
+        .eq("product_id", productId)
+        .maybeSingle();
+
+    if (error) {
+        console.warn("[EbookHub] Gagal memuat tautan file aman:", error.message);
+        return null;
+    }
+    return data?.file_url || null;
+}
+
+async function saveSecureProductFileUrl(productId, sellerId, fileUrl) {
+    if (!window.sb || !productId || !sellerId || !fileUrl) return { ok: false, missingTable: false };
+    const { error } = await window.sb
+        .from("product_files")
+        .upsert({
+            product_id: productId,
+            seller_id: sellerId,
+            file_url: fileUrl,
+            updated_at: new Date().toISOString()
+        }, { onConflict: "product_id" });
+
+    if (error) {
+        const missingTable = /relation .*product_files.* does not exist|could not find the table/i.test(error.message);
+        return { ok: false, missingTable, error };
+    }
+    return { ok: true, missingTable: false };
+}
+
+async function openSecureProductFile(productId, fallbackUrl = null) {
+    const showToast = window.EbookHubAuth?.showToast || (() => {});
+    const safeUrl = window.EbookHubAuth?.sanitizeUrl || (u => u);
+
+    if (!window.sb) {
+        showToast("Koneksi Supabase belum siap.", "error");
+        return;
+    }
+
+    // Buka tab terlebih dahulu agar tidak diblokir popup blocker mobile/Safari
+    const newTab = window.open("about:blank", "_blank");
+    if (newTab) {
+        try {
+            newTab.opener = null;
+        } catch {}
+    }
+
+    try {
+        let url = await getSecureProductFileUrl(productId);
+        if (!url && fallbackUrl && /^https?:\/\//i.test(fallbackUrl)) {
+            url = fallbackUrl;
+        }
+        const cleaned = safeUrl(url, true);
+        if (!cleaned || cleaned === "#") {
+            if (newTab && !newTab.closed) newTab.close();
+            showToast("Tautan file belum tersedia atau Anda belum memiliki akses ke produk ini.", "error");
+            return;
+        }
+        if (newTab && !newTab.closed) {
+            newTab.location.href = cleaned;
+        } else {
+            window.location.href = cleaned;
+        }
+    } catch (err) {
+        if (newTab && !newTab.closed) newTab.close();
+        showToast("Gagal membuka tautan file: " + err.message, "error");
+    }
 }
 
 async function compressImageToSquareWebp(file, maxSize = 800, quality = 0.84) {
@@ -143,8 +229,11 @@ async function createProductInSupabase(payload, photoItems) {
         throw new Error("Wajib mengunggah minimal 1 foto produk.");
     }
 
+    const { drive: secretDriveUrl, ...publicPayload } = payload;
+
     const rowWithImages = {
-        ...payload,
+        ...publicPayload,
+        drive: null,
         image: imageUrls[0],
         images: imageUrls
     };
@@ -167,8 +256,26 @@ async function createProductInSupabase(payload, photoItems) {
         error = retry.error;
     }
 
+    // Fallback sementara jika schema.sql baru (drive nullable + product_files) belum dijalankan di Supabase
+    if (error && /null value in column "drive"|products_drive_url_chk/i.test(error.message)) {
+        const retryLegacy = await window.sb
+            .from("products")
+            .insert({ ...rowWithImages, drive: secretDriveUrl })
+            .select()
+            .single();
+        data = retryLegacy.data;
+        error = retryLegacy.error;
+    }
+
     if (error) {
         throw new Error(error.message);
+    }
+
+    if (secretDriveUrl && data?.id) {
+        const fileRes = await saveSecureProductFileUrl(data.id, payload.seller_id, secretDriveUrl);
+        if (!fileRes.ok && !fileRes.missingTable) {
+            throw new Error("Produk tersimpan, tetapi gagal mengamankan tautan file: " + fileRes.error.message);
+        }
     }
 
     await fetchProductsFromSupabase();
@@ -183,8 +290,11 @@ async function updateProductInSupabase(productId, payload, photoItems, userId) {
         throw new Error("Wajib memiliki minimal 1 foto produk.");
     }
 
+    const { drive: secretDriveUrl, ...publicPayload } = payload;
+
     const rowWithImages = {
-        ...payload,
+        ...publicPayload,
+        drive: null,
         image: imageUrls[0],
         images: imageUrls
     };
@@ -208,8 +318,26 @@ async function updateProductInSupabase(productId, payload, photoItems, userId) {
         error = retry.error;
     }
 
+    if (error && /null value in column "drive"|products_drive_url_chk/i.test(error.message)) {
+        const retryLegacy = await window.sb
+            .from("products")
+            .update({ ...rowWithImages, drive: secretDriveUrl })
+            .eq("id", productId)
+            .select()
+            .single();
+        data = retryLegacy.data;
+        error = retryLegacy.error;
+    }
+
     if (error) {
         throw new Error(error.message);
+    }
+
+    if (secretDriveUrl) {
+        const fileRes = await saveSecureProductFileUrl(productId, userId, secretDriveUrl);
+        if (!fileRes.ok && !fileRes.missingTable) {
+            throw new Error("Produk diperbarui, tetapi gagal menyimpan tautan file aman: " + fileRes.error.message);
+        }
     }
 
     await fetchProductsFromSupabase();
@@ -276,6 +404,8 @@ window.fetchProductsFromSupabase = fetchProductsFromSupabase;
 window.createProductInSupabase = createProductInSupabase;
 window.updateProductInSupabase = updateProductInSupabase;
 window.deleteProductFromSupabase = deleteProductFromSupabase;
+window.getSecureProductFileUrl = getSecureProductFileUrl;
+window.openSecureProductFile = openSecureProductFile;
 
 document.addEventListener("DOMContentLoaded", () => {
     fetchProductsFromSupabase();

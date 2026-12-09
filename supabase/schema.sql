@@ -133,7 +133,7 @@ create table if not exists public.products (
     sales integer not null default 0,
     image text not null,
     images jsonb not null default '[]'::jsonb,
-    drive text not null,
+    drive text,
     description text not null,
     published date not null default current_date,
     created_at timestamptz not null default now()
@@ -141,9 +141,9 @@ create table if not exists public.products (
 
 alter table public.products add column if not exists images jsonb not null default '[]'::jsonb;
 
+-- Kolom drive pada tabel products tidak lagi menyimpan tautan rahasia (dipindahkan ke public.product_files)
+alter table public.products alter column drive drop not null;
 alter table public.products drop constraint if exists products_drive_url_chk;
-alter table public.products add constraint products_drive_url_chk
-    check (drive ~* '^https?://');
 
 alter table public.products drop constraint if exists products_image_url_chk;
 alter table public.products add constraint products_image_url_chk
@@ -250,6 +250,80 @@ drop policy if exists "Users can create own orders" on public.orders;
 create policy "Users can create own orders"
     on public.orders for insert
     with check (auth.uid() = user_id);
+
+-- 3B. Tabel Tautan File Produk Privat (Anti Bocor Sebelum Bayar — Terlindungi RLS)
+-- Hanya pemilik produk (penjual) dan pembeli yang sudah memiliki pesanan (orders) yang dapat membaca file_url.
+create table if not exists public.product_files (
+    product_id uuid primary key references public.products(id) on delete cascade,
+    seller_id uuid not null references auth.users(id) on delete cascade,
+    file_url text not null,
+    updated_at timestamptz not null default now()
+);
+
+alter table public.product_files drop constraint if exists product_files_url_chk;
+alter table public.product_files add constraint product_files_url_chk
+    check (file_url ~* '^https?://');
+
+-- Migrasi otomatis: pindahkan tautan drive lama dari public.products ke public.product_files, lalu bersihkan public.products.drive
+insert into public.product_files (product_id, seller_id, file_url)
+select p.id, p.seller_id, p.drive
+from public.products p
+where p.drive is not null and p.drive ~* '^https?://'
+on conflict (product_id) do nothing;
+
+do $$
+begin
+    perform set_config('app.bypass_product_integrity', 'on', true);
+    update public.products
+    set drive = null
+    where drive is not null;
+end;
+$$;
+
+alter table public.product_files enable row level security;
+
+drop policy if exists "Seller or buyer can view product file" on public.product_files;
+create policy "Seller or buyer can view product file"
+    on public.product_files for select
+    using (
+        auth.uid() = seller_id
+        or exists (
+            select 1
+            from public.orders o
+            where o.user_id = auth.uid()
+              and exists (
+                  select 1
+                  from jsonb_array_elements(o.items) elem
+                  where elem->>'id' = product_files.product_id::text
+              )
+        )
+    );
+
+drop policy if exists "Verified sellers can insert own product file" on public.product_files;
+create policy "Verified sellers can insert own product file"
+    on public.product_files for insert
+    with check (
+        auth.uid() = seller_id
+        and exists (
+            select 1 from public.products p
+            where p.id = product_files.product_id and p.seller_id = auth.uid()
+        )
+        and exists (
+            select 1 from public.profiles pr
+            where pr.id = auth.uid() and pr.seller_status = 'verified'
+        )
+    );
+
+drop policy if exists "Sellers can update own product file" on public.product_files;
+create policy "Sellers can update own product file"
+    on public.product_files for update
+    using (auth.uid() = seller_id)
+    with check (auth.uid() = seller_id);
+
+drop policy if exists "Sellers can delete own product file" on public.product_files;
+create policy "Sellers can delete own product file"
+    on public.product_files for delete
+    using (auth.uid() = seller_id);
 
 -- 4. Fungsi RPC untuk menambah jumlah terjual saat checkout berhasil
 create or replace function public.increment_product_sales(product_ids uuid[])

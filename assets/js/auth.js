@@ -902,9 +902,9 @@
                         </div>
                         <div style="display:flex;flex-direction:column;gap:6px;">
                             ${(order.items || []).map(item => `
-                                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);padding:9px 12px;border-radius:var(--r-xs);border:1px solid var(--border);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);padding:9px 12px;border-radius:var(--r-xs);border:1px solid var(--border);flex-wrap:wrap;">
                                     <span style="font-size:0.86rem;font-weight:600;">${escapeHtml(item.title)}</span>
-                                    <a href="${escapeHtml(sanitizeUrl(item.drive, true))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Akses File</a>
+                                    <button type="button" class="btn btn-primary btn-sm" data-secure-order-file="${escapeHtml(item.id)}" data-legacy-drive="${escapeHtml(item.drive || "")}">Akses File</button>
                                 </div>
                             `).join("")}
                         </div>
@@ -1010,6 +1010,14 @@
 
         body.querySelectorAll("[data-acc-tab]").forEach(btn => {
             btn.addEventListener("click", () => renderAccountDashboard(btn.dataset.accTab));
+        });
+
+        body.querySelectorAll("[data-secure-order-file]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                if (typeof window.openSecureProductFile === "function") {
+                    window.openSecureProductFile(btn.dataset.secureOrderFile, btn.dataset.legacyDrive || null);
+                }
+            });
         });
 
         body.querySelector("#accLogoutBtn")?.addEventListener("click", async () => {
