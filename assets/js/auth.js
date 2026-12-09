@@ -521,7 +521,8 @@
                 </div>
                 <div style="display:flex;gap:10px;flex-wrap:wrap;">
                     <button type="button" class="btn btn-primary" id="svGoSellBtn">Tambah Produk Baru</button>
-                    <button type="button" class="btn btn-secondary" id="svCloseBtn">Tutup</button>
+                    <a href="${location.pathname.includes("/ebook/") ? "../seller.html" : "seller.html"}" class="btn btn-secondary">Buka Profil Penjual</a>
+                    <button type="button" class="btn btn-ghost" id="svCloseBtn">Tutup</button>
                 </div>
             `;
             body.querySelector("#svGoSellBtn")?.addEventListener("click", () => {
@@ -847,6 +848,7 @@
                 : `<span class="badge-status badge-unverified">Akun Pembeli</span>`;
 
         const fmt = typeof formatRupiah === "function" ? formatRupiah : (n => "Rp " + n);
+        const sellerPageHref = location.pathname.includes("/ebook/") ? "../seller.html" : "seller.html";
 
         let contentHtml = "";
 
@@ -881,6 +883,7 @@
                         ? `<button type="button" class="btn btn-primary btn-sm" id="accOpenSellBtn">+ Tambah Produk</button>`
                         : `<button type="button" class="btn btn-primary btn-sm" id="accStartVerifyBtn">${ver.status === "pending" ? "Lihat Status Verifikasi" : "Verifikasi Jadi Penjual"}</button>`
                     }
+                    <a href="${sellerPageHref}" class="btn btn-secondary btn-sm">Buka Profil Penjual</a>
                     <button type="button" class="btn btn-danger-soft" id="accLogoutBtn">Keluar dari Akun</button>
                 </div>
             `;
@@ -967,15 +970,21 @@
                             <strong style="display:inline-flex;align-items:center;gap:5px;font-size:0.95rem;">${escapeHtml(ver.storeName)} ${VERIFIED_ICON_SVG}</strong>
                             <div style="font-size:0.82rem;color:var(--muted);">${myProducts.length} produk aktif · ${totalSalesCount} terjual · ${fmt(totalRevenue)}</div>
                         </div>
-                        <button type="button" class="btn btn-primary btn-sm" id="accOpenSellBtn2">+ Tambah Produk</button>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-primary btn-sm" id="accOpenSellBtn2">+ Tambah Produk</button>
+                            <a href="${sellerPageHref}" class="btn btn-secondary btn-sm">Halaman Profil Penjual</a>
+                        </div>
                     </div>
                     ${!myProducts.length
                         ? `<p style="color:var(--muted);padding:16px 0;">Toko Anda belum memiliki produk. Klik "+ Tambah Produk" untuk menerbitkan produk digital pertama Anda.</p>`
                         : myProducts.map(p => `
                             <div class="account-list-item">
-                                <div style="min-width:0;">
-                                    <strong style="display:block;font-size:0.92rem;">${escapeHtml(p.title)}</strong>
-                                    <span style="font-size:0.8rem;color:var(--muted);">${escapeHtml(p.category)} · ${fmt(p.price)} · ${Number(p.sales || 0)} terjual</span>
+                                <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+                                    <img class="account-prod-thumb" src="${escapeHtml(sanitizeUrl(p.image, true))}" alt="${escapeHtml(p.title)}" loading="lazy">
+                                    <div style="min-width:0;">
+                                        <strong style="display:block;font-size:0.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.title)}</strong>
+                                        <span style="font-size:0.8rem;color:var(--muted);">${escapeHtml(p.category)} · ${fmt(p.price)} · ${Number(p.sales || 0)} terjual</span>
+                                    </div>
                                 </div>
                                 <div style="display:flex;gap:6px;flex-shrink:0;">
                                     <button type="button" class="btn btn-secondary btn-sm" data-edit-product="${p.id}">Edit</button>
