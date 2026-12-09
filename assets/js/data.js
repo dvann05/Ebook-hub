@@ -250,6 +250,28 @@ function getDiscountPercent(price, originalPrice) {
     return Math.round(((originalPrice - price) / originalPrice) * 100);
 }
 
+// Perhitungan Biaya Layanan Midtrans (dibebankan ke pembeli — sudah mencakup MDR + PPN 11%)
+function calculateMidtransFee(subtotal, paymentMethod) {
+    const amount = Number(subtotal || 0);
+    if (amount <= 0) return 0;
+    const method = String(paymentMethod || "QRIS");
+    if (method === "QRIS") {
+        // Midtrans QRIS: 0.7% + PPN 11% (~0.78%) -> dibulatkan 1% (min Rp 500)
+        return Math.max(500, Math.ceil((amount * 0.01) / 100) * 100);
+    }
+    if (method === "GoPay" || method === "ShopeePay") {
+        // Midtrans GoPay / ShopeePay: 2% + PPN 11% (~2.22%) -> 2.5%
+        return Math.ceil((amount * 0.025) / 100) * 100;
+    }
+    if (method === "Transfer Bank VA") {
+        // Midtrans Virtual Account: Rp 4.000 + PPN 11% (Rp 4.440) -> Rp 4.500 flat
+        return 4500;
+    }
+    return Math.max(500, Math.ceil((amount * 0.01) / 100) * 100);
+}
+
+window.calculateMidtransFee = calculateMidtransFee;
+
 window.fetchProductsFromSupabase = fetchProductsFromSupabase;
 window.createProductInSupabase = createProductInSupabase;
 window.updateProductInSupabase = updateProductInSupabase;

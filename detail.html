@@ -46,7 +46,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/supabase-client.js?v=4"></script>
-    <script src="assets/js/data.js?v=3"></script>
+    <script src="assets/js/data.js?v=7"></script>
     <script src="assets/js/auth.js?v=5"></script>
     <script>
         function renderDetailPage() {
@@ -116,7 +116,22 @@
                             ? `<a href="index.html#jual-produk" class="btn btn-secondary btn-lg">Kelola di Toko Saya</a>`
                             : isOwned
                                 ? `<a href="${esc(safeUrl(ownedLink || p.drive, true))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg">Akses File Produk</a>`
-                                : `<button type="button" class="btn btn-primary btn-lg" id="buyDirectBtn">Beli &amp; Akses Instan</button>`
+                                : `
+                                    <div style="margin-bottom:14px;">
+                                        <label style="display:block;font-size:0.78rem;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.04em;">Pilih Metode Pembayaran (Midtrans)</label>
+                                        <div class="payment-methods" id="detailPayMethods">
+                                            <button type="button" class="pay-option active" data-detail-pay="QRIS">QRIS (Semua E-Wallet)</button>
+                                            <button type="button" class="pay-option" data-detail-pay="GoPay">GoPay</button>
+                                            <button type="button" class="pay-option" data-detail-pay="ShopeePay">ShopeePay</button>
+                                            <button type="button" class="pay-option" data-detail-pay="Transfer Bank VA">Bank VA</button>
+                                        </div>
+                                        <div id="detailFeeSummary" style="margin-top:10px;font-size:0.84rem;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                                            <span>Biaya Layanan (<span id="detailFeeMethod">QRIS</span>): <strong id="detailFeeVal" style="color:var(--ink);">${formatRupiah(calculateMidtransFee(p.price, "QRIS"))}</strong></span>
+                                            <span>Total Bayar: <strong id="detailGrandTotal" style="color:var(--brand);">${formatRupiah(p.price + calculateMidtransFee(p.price, "QRIS"))}</strong></span>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-primary btn-lg" id="buyDirectBtn">Beli &amp; Akses Instan</button>
+                                `
                         }
                     </div>
                 </div>
@@ -131,6 +146,22 @@
                 });
             });
 
+            let selectedDetailPay = "QRIS";
+            box.querySelectorAll("[data-detail-pay]").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    selectedDetailPay = btn.dataset.detailPay;
+                    box.querySelectorAll("[data-detail-pay]").forEach(b => b.classList.remove("active"));
+                    btn.classList.add("active");
+                    const fee = calculateMidtransFee(p.price, selectedDetailPay);
+                    const mEl = document.getElementById("detailFeeMethod");
+                    const fEl = document.getElementById("detailFeeVal");
+                    const tEl = document.getElementById("detailGrandTotal");
+                    if (mEl) mEl.textContent = selectedDetailPay;
+                    if (fEl) fEl.textContent = formatRupiah(fee);
+                    if (tEl) tEl.textContent = formatRupiah(p.price + fee);
+                });
+            });
+
             document.getElementById("buyDirectBtn")?.addEventListener("click", async () => {
                 const currentUser = window.EbookHubAuth?.getCurrentUser();
                 if (!currentUser) {
@@ -140,14 +171,17 @@
                 const btn = document.getElementById("buyDirectBtn");
                 btn.disabled = true;
                 btn.textContent = "Memproses...";
+                const fee = calculateMidtransFee(p.price, selectedDetailPay);
                 try {
                     await window.EbookHubAuth.saveOrder({
                         id: "EH" + String(Date.now()).slice(-6),
                         date: new Date().toISOString(),
                         userEmail: currentUser.email,
                         userName: currentUser.name,
-                        paymentMethod: "QRIS",
-                        total: p.price,
+                        paymentMethod: selectedDetailPay,
+                        subtotal: p.price,
+                        serviceFee: fee,
+                        total: p.price + fee,
                         items: [{ id: p.id, title: p.title, price: p.price, drive: p.drive }]
                     });
                     window.EbookHubAuth.showToast("Pembelian berhasil. File tersedia di Akun Anda.", "success");

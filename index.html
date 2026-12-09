@@ -349,7 +349,7 @@
                             <span class="faq-icon">+</span>
                         </button>
                         <div class="faq-a">
-                            <p>EbookHub mendukung pembayaran via QRIS, GoPay, DANA, OVO, ShopeePay, dan Transfer Bank Virtual Account (BCA, Mandiri, BRI, BNI).</p>
+                            <p>EbookHub menggunakan payment gateway <strong>Midtrans</strong> dengan metode pembayaran: <strong>QRIS</strong> (mendukung semua e-wallet &amp; m-banking), <strong>GoPay</strong>, <strong>ShopeePay</strong>, serta <strong>Transfer Bank Virtual Account</strong> (BCA, Mandiri, BRI, BNI, Permata). Biaya layanan transaksi ditampilkan transparan sebelum Anda membayar.</p>
                         </div>
                     </div>
                 </div>
@@ -417,16 +417,26 @@
             <div class="cart-items" id="cartItemsList"></div>
             <div class="cart-footer" id="cartFooter">
                 <div style="margin-bottom:12px;">
-                    <label style="display:block;font-size:0.78rem;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.04em;">Metode Pembayaran</label>
+                    <label style="display:block;font-size:0.78rem;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.04em;">Metode Pembayaran (Midtrans)</label>
                     <div class="payment-methods" id="paymentMethods">
-                        <button type="button" class="pay-option active" data-pay="QRIS">QRIS</button>
-                        <button type="button" class="pay-option" data-pay="GoPay / DANA">GoPay / DANA</button>
+                        <button type="button" class="pay-option active" data-pay="QRIS">QRIS (Semua E-Wallet)</button>
+                        <button type="button" class="pay-option" data-pay="GoPay">GoPay</button>
+                        <button type="button" class="pay-option" data-pay="ShopeePay">ShopeePay</button>
                         <button type="button" class="pay-option" data-pay="Transfer Bank VA">Bank VA</button>
-                        <button type="button" class="pay-option" data-pay="OVO / ShopeePay">OVO / Shopee</button>
                     </div>
                 </div>
-                <div class="cart-total-row">
-                    <span style="color:var(--muted);font-weight:500;">Total Pembayaran</span>
+                <div style="display:flex;flex-direction:column;gap:5px;padding:10px 0;border-top:1px solid var(--border);font-size:0.84rem;color:var(--muted);">
+                    <div style="display:flex;justify-content:space-between;">
+                        <span>Subtotal Produk</span>
+                        <span id="cartSubtotalPrice" style="color:var(--ink);font-weight:600;">Rp 0</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;">
+                        <span id="cartFeeLabel">Biaya Layanan (QRIS)</span>
+                        <span id="cartServiceFee" style="color:var(--ink);font-weight:600;">Rp 0</span>
+                    </div>
+                </div>
+                <div class="cart-total-row" style="margin-top:8px;padding-top:10px;border-top:1px dashed var(--border-strong);">
+                    <span style="color:var(--ink);font-weight:600;">Total Bayar</span>
                     <strong id="cartTotalPrice">Rp 0</strong>
                 </div>
                 <button type="button" class="btn btn-primary btn-full btn-lg" id="checkoutBtn">Bayar &amp; Akses File</button>
@@ -517,8 +527,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/supabase-client.js?v=4"></script>
-    <script src="assets/js/data.js?v=5"></script>
+    <script src="assets/js/data.js?v=7"></script>
     <script src="assets/js/auth.js?v=5"></script>
-    <script src="assets/js/app.js?v=6"></script>
+    <script src="assets/js/app.js?v=7"></script>
 </body>
 </html>

@@ -628,8 +628,19 @@
         }
 
         if (footerEl) footerEl.style.display = "block";
-        const total = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
-        if (totalEl) totalEl.textContent = formatRupiah(total);
+        const subtotal = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
+        const serviceFee = typeof calculateMidtransFee === "function"
+            ? calculateMidtransFee(subtotal, state.paymentMethod)
+            : 0;
+        const grandTotal = subtotal + serviceFee;
+
+        const subtotalEl = document.getElementById("cartSubtotalPrice");
+        const feeLabelEl = document.getElementById("cartFeeLabel");
+        const feeEl = document.getElementById("cartServiceFee");
+        if (subtotalEl) subtotalEl.textContent = formatRupiah(subtotal);
+        if (feeLabelEl) feeLabelEl.textContent = `Biaya Layanan (${state.paymentMethod})`;
+        if (feeEl) feeEl.textContent = formatRupiah(serviceFee);
+        if (totalEl) totalEl.textContent = formatRupiah(grandTotal);
 
         listEl.innerHTML = cart.map(item => `
             <div class="cart-item">
@@ -669,13 +680,19 @@
         }
 
         try {
-            const total = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
+            const subtotal = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
+            const serviceFee = typeof calculateMidtransFee === "function"
+                ? calculateMidtransFee(subtotal, state.paymentMethod)
+                : 0;
+            const total = subtotal + serviceFee;
             const order = {
                 id: "EH" + String(Date.now()).slice(-6),
                 date: new Date().toISOString(),
                 userEmail: user.email,
                 userName: user.name,
                 paymentMethod: state.paymentMethod,
+                subtotal,
+                serviceFee,
                 total,
                 items: cart
             };
@@ -845,6 +862,7 @@
                 state.paymentMethod = btn.dataset.pay;
                 document.querySelectorAll(".pay-option").forEach(b => b.classList.remove("active"));
                 btn.classList.add("active");
+                renderCartDrawer();
             });
         });
 
