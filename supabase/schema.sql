@@ -269,7 +269,7 @@ create table if not exists public.orders (
     user_name text not null,
     payment_method text not null,
     status text not null default 'pending'
-        check (status in ('pending', 'paid', 'expired', 'failed')),
+        check (status in ('pending', 'paid', 'expired', 'failed', 'cancelled')),
     subtotal integer not null default 0,
     discount_amount integer not null default 0,
     service_fee integer not null default 0,
@@ -287,7 +287,7 @@ alter table public.orders add column if not exists status text not null default 
 alter table public.orders alter column status set default 'pending';
 alter table public.orders drop constraint if exists orders_status_chk;
 alter table public.orders add constraint orders_status_chk
-    check (status in ('pending', 'paid', 'expired', 'failed'));
+    check (status in ('pending', 'paid', 'expired', 'failed', 'cancelled'));
 
 alter table public.orders add column if not exists subtotal integer not null default 0;
 alter table public.orders add column if not exists discount_amount integer not null default 0;
@@ -313,6 +313,9 @@ security definer
 set search_path = public
 as $$
 begin
+    if current_setting('app.bypass_order_status', true) = 'on' then
+        return new;
+    end if;
     if current_setting('request.jwt.claim.role', true) = 'authenticated' and not public.is_admin() then
         if tg_op = 'INSERT' and new.status <> 'pending' then
             raise exception 'Status pembayaran hanya dapat diverifikasi oleh server Midtrans.';
@@ -323,6 +326,39 @@ begin
     return new;
 end;
 $$;
+
+-- RPC Pembeli Membatalkan Pesanan yang Masih Pending
+create or replace function public.cancel_pending_order(p_order_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_updated integer := 0;
+begin
+    if auth.uid() is null then
+        raise exception 'Unauthorized';
+    end if;
+
+    perform set_config('app.bypass_order_status', 'on', true);
+    update public.orders
+       set status = 'cancelled'
+     where id = p_order_id
+       and user_id = auth.uid()
+       and status = 'pending';
+
+    get diagnostics v_updated = row_count;
+    if v_updated = 0 then
+        raise exception 'Pesanan tidak ditemukan atau sudah tidak dapat dibatalkan.';
+    end if;
+
+    return true;
+end;
+$$;
+
+revoke all on function public.cancel_pending_order(text) from public;
+grant execute on function public.cancel_pending_order(text) to authenticated;
 
 drop trigger if exists trg_protect_order_status on public.orders;
 create trigger trg_protect_order_status

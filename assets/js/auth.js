@@ -345,6 +345,19 @@
         return data;
     }
 
+    async function cancelPendingOrder(orderId) {
+        if (!window.sb || !currentUserState) {
+            throw new Error("Anda harus masuk akun terlebih dahulu.");
+        }
+        const { error } = await window.sb.rpc("cancel_pending_order", {
+            p_order_id: String(orderId)
+        });
+        if (error) {
+            throw new Error(error.message);
+        }
+        await fetchUserOrders(currentUserState.id);
+    }
+
     async function resumeMidtransPayment(snapToken) {
         if (!snapToken) {
             showToast("Token pembayaran tidak tersedia.", "error");
@@ -1071,9 +1084,11 @@
                         ? `<span class="badge-status badge-verified">Lunas · ${escapeHtml(order.paymentMethod)}</span>`
                         : st === "pending"
                             ? `<span class="badge-status badge-pending">Menunggu Pembayaran · ${escapeHtml(order.paymentMethod)}</span>`
-                            : st === "expired"
-                                ? `<span class="badge-status badge-unverified">Kadaluarsa</span>`
-                                : `<span class="badge-status badge-unverified">Gagal</span>`;
+                            : st === "cancelled"
+                                ? `<span class="badge-status badge-unverified">Dibatalkan</span>`
+                                : st === "expired"
+                                    ? `<span class="badge-status badge-unverified">Kadaluarsa</span>`
+                                    : `<span class="badge-status badge-unverified">Gagal</span>`;
 
                     return `
                     <div class="account-list-item" style="flex-direction:column;align-items:stretch;">
@@ -1085,9 +1100,11 @@
                             ${new Date(order.date).toLocaleString("id-ID")} · Total: <strong style="color:var(--ink);">${fmt(order.total)}</strong>
                             ${order.couponCode ? ` · Kupon <strong>${escapeHtml(order.couponCode)}</strong> (-${fmt(order.discountAmount)})` : ""}
                         </div>
-                        ${st === "pending" && order.snapToken ? `
-                            <div style="margin-bottom:8px;">
-                                <button type="button" class="btn btn-primary btn-sm" data-resume-snap="${escapeHtml(order.snapToken)}">Lanjutkan Pembayaran Midtrans</button>
+                        ${st === "pending" ? `
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                                ${order.snapToken ? `<button type="button" class="btn btn-primary btn-sm" data-resume-snap="${escapeHtml(order.snapToken)}">Lanjutkan Pembayaran</button>` : ""}
+                                <button type="button" class="btn btn-secondary btn-sm" data-refresh-orders="1">Cek Status</button>
+                                <button type="button" class="btn btn-danger-soft" data-cancel-order="${escapeHtml(order.id)}">Batalkan Pesanan</button>
                             </div>
                         ` : ""}
                         <div style="display:flex;flex-direction:column;gap:6px;">
@@ -1231,6 +1248,34 @@
 
         body.querySelectorAll("[data-resume-snap]").forEach(btn => {
             btn.addEventListener("click", () => resumeMidtransPayment(btn.dataset.resumeSnap));
+        });
+
+        body.querySelectorAll("[data-refresh-orders]").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                btn.disabled = true;
+                btn.textContent = "Memeriksa...";
+                await fetchUserOrders(user.id);
+                renderAccountDashboard("orders");
+                showToast("Status pesanan diperbarui.", "info");
+            });
+        });
+
+        body.querySelectorAll("[data-cancel-order]").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                const orderId = btn.dataset.cancelOrder;
+                if (!confirm(`Batalkan pesanan #${orderId}?`)) return;
+                btn.disabled = true;
+                btn.textContent = "Membatalkan...";
+                try {
+                    await cancelPendingOrder(orderId);
+                    showToast(`Pesanan #${orderId} berhasil dibatalkan.`, "info");
+                    renderAccountDashboard("orders");
+                } catch (err) {
+                    showToast("Gagal membatalkan pesanan: " + err.message, "error");
+                    btn.disabled = false;
+                    btn.textContent = "Batalkan Pesanan";
+                }
+            });
         });
 
         body.querySelectorAll("[data-wish-remove]").forEach(btn => {
