@@ -438,15 +438,54 @@
         body.querySelector("#confirmCancelOrderBtn")?.addEventListener("click", async e => {
             const btn = e.currentTarget;
             const keepBtn = body.querySelector("#keepOrderBtn");
+            const selectedReason = body.querySelector(".cancel-reason-chip.active")?.dataset.reason || "";
             btn.disabled = true;
             if (keepBtn) keepBtn.disabled = true;
             btn.textContent = "Membatalkan pesanan...";
 
             try {
                 await cancelPendingOrder(order.id);
-                closeModal();
-                showToast(`Pesanan #${order.id} dipindahkan ke tab Pembatalan.`, "info");
                 renderAccountDashboard("cancelled");
+
+                body.innerHTML = `
+                    <div class="cancel-success-view">
+                        <div class="cancel-success-badge" aria-hidden="true">
+                            <svg class="cancel-success-check" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                        </div>
+                        <h3>Pesanan Berhasil Dibatalkan</h3>
+                        <p>Pesanan <strong>#${escapeHtml(order.id)}</strong> telah dipindahkan ke tab <strong>Pembatalan</strong> dan tidak akan ditagih.</p>
+
+                        <div class="cancel-success-receipt">
+                            <div>
+                                <span>Status</span>
+                                <strong class="cancel-status-pill">Dibatalkan</strong>
+                            </div>
+                            <div>
+                                <span>Total Pesanan</span>
+                                <strong>${fmt(order.total)}</strong>
+                            </div>
+                            ${selectedReason ? `
+                                <div>
+                                    <span>Alasan</span>
+                                    <strong>${escapeHtml(selectedReason)}</strong>
+                                </div>
+                            ` : ""}
+                        </div>
+
+                        <div class="cancel-modal-actions">
+                            <button type="button" class="btn btn-secondary" id="closeCancelSuccessBtn">Tutup</button>
+                            <button type="button" class="btn btn-primary" id="viewCancelledTabBtn">Lihat Tab Pembatalan</button>
+                        </div>
+                    </div>
+                `;
+
+                body.querySelector("#closeCancelSuccessBtn")?.addEventListener("click", closeModal);
+                body.querySelector("#viewCancelledTabBtn")?.addEventListener("click", () => {
+                    closeModal();
+                    renderAccountDashboard("cancelled");
+                });
             } catch (err) {
                 showToast("Gagal membatalkan pesanan: " + err.message, "error");
                 btn.disabled = false;

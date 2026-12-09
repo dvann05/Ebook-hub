@@ -3734,3 +3734,93 @@ textarea.form-control {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* Cancel Order Success State */
+@keyframes cancelPopIn {
+    0% { transform: scale(0.72); opacity: 0; }
+    65% { transform: scale(1.06); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes cancelFadeUp {
+    from { transform: translateY(8px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+.cancel-success-view {
+    text-align: center;
+    animation: cancelFadeUp 0.25s ease both;
+}
+
+.cancel-success-badge {
+    width: 62px;
+    height: 62px;
+    margin: 0 auto 14px;
+    border-radius: 999px;
+    background: #ecfdf5;
+    border: 1.5px solid #a7f3d0;
+    color: #059669;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 24px rgba(5, 150, 105, 0.14);
+    animation: cancelPopIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cancel-success-view h3 {
+    font-family: var(--font-serif);
+    font-size: 1.48rem;
+    line-height: 1.22;
+    color: var(--ink);
+    margin-bottom: 6px;
+}
+
+.cancel-success-view p {
+    font-size: 0.86rem;
+    color: var(--muted);
+    line-height: 1.55;
+    margin-bottom: 18px;
+}
+
+.cancel-success-receipt {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+}
+
+.cancel-success-receipt > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.83rem;
+}
+
+.cancel-success-receipt span {
+    color: var(--muted);
+}
+
+.cancel-success-receipt strong {
+    color: var(--ink);
+    font-weight: 600;
+    text-align: right;
+}
+
+.cancel-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c !important;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
