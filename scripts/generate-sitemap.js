@@ -1,66 +1,51 @@
 const fs = require("fs");
 const path = require("path");
 
-// Membaca data.js
-const dataPath = path.join(__dirname, "../assets/js/data.js");
-const dataFile = fs.readFileSync(dataPath, "utf8");
+const BASE_URL = "https://ebookhub.my.id";
+const SUPABASE_URL = "https://ktjzruzychqraqttcsbv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_py8jEx77LsUbCUuB70gOdQ_yzrfpwsK";
 
-// Mengambil array ebooks
-const match = dataFile.match(/const ebooks\s*=\s*(\[[\s\S]*\]);?/);
-
-if (!match) {
-    console.error("Data ebook tidak ditemukan.");
-    process.exit(1);
+async function fetchProducts() {
+    try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/products?select=slug,published,created_at&order=created_at.desc`, {
+            headers: { apikey: SUPABASE_KEY }
+        });
+        if (!res.ok) return [];
+        const data = await res.json();
+        return Array.isArray(data) ? data : [];
+    } catch {
+        return [];
+    }
 }
 
-const ebooks = eval(match[1]);
+(async () => {
+    const products = await fetchProducts();
+    const today = new Date().toISOString().split("T")[0];
 
-const BASE_URL = "https://ebookhub.my.id";
+    let xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
 
-let xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    const pages = [
+        { path: "/", priority: "1.0", freq: "daily" },
+        { path: "/about.html", priority: "0.7", freq: "monthly" },
+        { path: "/contact.html", priority: "0.7", freq: "monthly" },
+        { path: "/category.html", priority: "0.8", freq: "weekly" },
+        { path: "/search.html", priority: "0.7", freq: "weekly" },
+        { path: "/privacy.html", priority: "0.5", freq: "yearly" },
+        { path: "/terms.html", priority: "0.5", freq: "yearly" }
+    ];
 
-`;
+    for (const p of pages) {
+        xml += `  <url>\n    <loc>${BASE_URL}${p.path}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${p.freq}</changefreq>\n    <priority>${p.priority}</priority>\n  </url>\n`;
+    }
 
-// Halaman utama
-[
-    "",
-    "/about.html",
-    "/contact.html",
-    "/privacy.html",
-    "/terms.html",
-    "/category.html"
-].forEach(page => {
+    for (const item of products) {
+        if (!item.slug) continue;
+        const lastmod = (item.published || item.created_at || today).slice(0, 10);
+        xml += `  <url>\n    <loc>${BASE_URL}/detail.html?slug=${encodeURIComponent(item.slug)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
+    }
 
-    xml += `  <url>
-    <loc>${BASE_URL}${page}</loc>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-  </url>
+    xml += `</urlset>\n`;
 
-`;
-
-});
-
-// Halaman detail ebook
-ebooks.forEach(book => {
-
-    xml += `  <url>
-    <loc>${BASE_URL}/ebook/${book.slug}.html</loc>
-    <lastmod>${new Date().toISOString().split("T")[0]}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-
-`;
-
-});
-
-xml += "</urlset>";
-
-fs.writeFileSync(
-    path.join(__dirname, "../sitemap.xml"),
-    xml
-);
-
-console.log("✅ sitemap.xml berhasil dibuat!");
+    fs.writeFileSync(path.join(__dirname, "../sitemap.xml"), xml, "utf8");
+    console.log(`sitemap.xml berhasil dibuat (${products.length} produk).`);
+})();
