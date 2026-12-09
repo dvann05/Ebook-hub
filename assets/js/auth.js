@@ -329,7 +329,14 @@
             }
         });
         if (error) {
-            throw new Error(error.message || "Gagal menghubungi server pembayaran Midtrans.");
+            let detailMsg = error.message || "Gagal menghubungi server pembayaran Midtrans.";
+            try {
+                if (error.context && typeof error.context.json === "function") {
+                    const errBody = await error.context.json();
+                    if (errBody?.error) detailMsg = errBody.error;
+                }
+            } catch {}
+            throw new Error(detailMsg);
         }
         if (data?.error) {
             throw new Error(data.error);
