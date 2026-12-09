@@ -1029,8 +1029,10 @@
         const wishProducts = typeof getAllProducts === "function"
             ? getAllProducts().filter(p => wishIds.has(String(p.id)))
             : [];
+        const activeOrders = orders.filter(o => (o.status || "paid") === "paid" || o.status === "pending");
+        const cancelledOrders = orders.filter(o => o.status === "cancelled" || o.status === "expired" || o.status === "failed");
         const paidOrdersCount = orders
-            .filter(o => o.status === "paid")
+            .filter(o => (o.status || "paid") === "paid")
             .reduce((acc, o) => acc + (o.items?.length || 0), 0);
 
         let contentHtml = "";
@@ -1075,20 +1077,14 @@
                 </div>
             `;
         } else if (tab === "orders") {
-            if (!orders.length) {
-                contentHtml = `<p style="color:var(--muted);padding:20px 0;">Belum ada riwayat pembelian. Pilih produk di katalog untuk mulai belajar atau menggunakan template.</p>`;
+            if (!activeOrders.length) {
+                contentHtml = `<p style="color:var(--muted);padding:20px 0;">Belum ada pembelian aktif. Pilih produk di katalog untuk mulai belajar atau menggunakan template.</p>`;
             } else {
-                contentHtml = orders.map(order => {
+                contentHtml = activeOrders.map(order => {
                     const st = order.status || "paid";
                     const stBadge = st === "paid"
                         ? `<span class="badge-status badge-verified">Lunas · ${escapeHtml(order.paymentMethod)}</span>`
-                        : st === "pending"
-                            ? `<span class="badge-status badge-pending">Menunggu Pembayaran · ${escapeHtml(order.paymentMethod)}</span>`
-                            : st === "cancelled"
-                                ? `<span class="badge-status badge-unverified">Dibatalkan</span>`
-                                : st === "expired"
-                                    ? `<span class="badge-status badge-unverified">Kadaluarsa</span>`
-                                    : `<span class="badge-status badge-unverified">Gagal</span>`;
+                        : `<span class="badge-status badge-pending">Menunggu Pembayaran · ${escapeHtml(order.paymentMethod)}</span>`;
 
                     return `
                     <div class="account-list-item" style="flex-direction:column;align-items:stretch;">
@@ -1117,6 +1113,39 @@
                                             <button type="button" class="btn btn-primary btn-sm" data-secure-order-file="${escapeHtml(item.id)}" data-legacy-drive="${escapeHtml(item.drive || "")}">Akses File</button>
                                         </div>
                                     ` : `<span style="font-size:0.78rem;color:var(--muted);">Akses terbuka setelah lunas</span>`}
+                                </div>
+                            `).join("")}
+                        </div>
+                    </div>
+                `;
+                }).join("");
+            }
+        } else if (tab === "cancelled") {
+            if (!cancelledOrders.length) {
+                contentHtml = `<p style="color:var(--muted);padding:20px 0;">Tidak ada riwayat pembatalan pesanan.</p>`;
+            } else {
+                contentHtml = cancelledOrders.map(order => {
+                    const st = order.status;
+                    const stBadge = st === "cancelled"
+                        ? `<span class="badge-status badge-unverified">Dibatalkan</span>`
+                        : st === "expired"
+                            ? `<span class="badge-status badge-unverified">Kadaluarsa</span>`
+                            : `<span class="badge-status badge-unverified">Gagal</span>`;
+
+                    return `
+                    <div class="account-list-item" style="flex-direction:column;align-items:stretch;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <strong>Pesanan #${escapeHtml(order.id)}</strong>
+                            ${stBadge}
+                        </div>
+                        <div style="font-size:0.82rem;color:var(--muted);margin:4px 0 8px;">
+                            ${new Date(order.date).toLocaleString("id-ID")} · Total: <strong style="color:var(--ink);">${fmt(order.total)}</strong> · ${escapeHtml(order.paymentMethod)}
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:6px;">
+                            ${(order.items || []).map(item => `
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);padding:9px 12px;border-radius:var(--r-xs);border:1px solid var(--border);flex-wrap:wrap;">
+                                    <span style="font-size:0.86rem;font-weight:600;flex:1;min-width:140px;">${escapeHtml(item.title)}</span>
+                                    <button type="button" class="btn btn-secondary btn-sm" data-wish-detail="${escapeHtml(item.id)}">Lihat Produk</button>
                                 </div>
                             `).join("")}
                         </div>
@@ -1234,7 +1263,8 @@
             <h3 style="font-family:var(--font-serif);font-size:1.45rem;margin-bottom:12px;">Akun Saya</h3>
             <div class="account-tabs">
                 <button type="button" class="account-tab ${tab === "profile" ? "active" : ""}" data-acc-tab="profile">Profil</button>
-                <button type="button" class="account-tab ${tab === "orders" ? "active" : ""}" data-acc-tab="orders">Pembelian (${orders.length})</button>
+                <button type="button" class="account-tab ${tab === "orders" ? "active" : ""}" data-acc-tab="orders">Pembelian (${activeOrders.length})</button>
+                <button type="button" class="account-tab ${tab === "cancelled" ? "active" : ""}" data-acc-tab="cancelled">Pembatalan (${cancelledOrders.length})</button>
                 <button type="button" class="account-tab ${tab === "wishlist" ? "active" : ""}" data-acc-tab="wishlist">Wishlist (${wishProducts.length})</button>
                 <button type="button" class="account-tab ${tab === "verification" ? "active" : ""}" data-acc-tab="verification">Verifikasi Penjual</button>
                 <button type="button" class="account-tab ${tab === "selling" ? "active" : ""}" data-acc-tab="selling">Toko Saya (${myProducts.length})</button>
@@ -1268,8 +1298,8 @@
                 btn.textContent = "Membatalkan...";
                 try {
                     await cancelPendingOrder(orderId);
-                    showToast(`Pesanan #${orderId} berhasil dibatalkan.`, "info");
-                    renderAccountDashboard("orders");
+                    showToast(`Pesanan #${orderId} dipindahkan ke tab Pembatalan.`, "info");
+                    renderAccountDashboard("cancelled");
                 } catch (err) {
                     showToast("Gagal membatalkan pesanan: " + err.message, "error");
                     btn.disabled = false;
