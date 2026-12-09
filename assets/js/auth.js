@@ -271,10 +271,12 @@
                         <button type="button" class="auth-tab" data-auth-tab="register">Daftar Akun</button>
                     </div>
 
-                    <button type="button" class="btn-google" id="btnContinueGmail">
-                        ${GOOGLE_SVG}
-                        <span id="gmailBtnLabel">Lanjutkan dengan Google</span>
-                    </button>
+                    <div id="googleSignInSlot" style="display:flex;justify-content:center;min-height:44px;margin-bottom:4px;">
+                        <button type="button" class="btn-google" id="btnContinueGmail">
+                            ${GOOGLE_SVG}
+                            <span id="gmailBtnLabel">Lanjutkan dengan Google</span>
+                        </button>
+                    </div>
 
                     <div class="auth-divider">atau gunakan email &amp; kata sandi</div>
 
@@ -343,6 +345,91 @@
     }
 
     /* ----------------------------------------------------------------------
+       Google Identity Services (Sign in directly on ebookhub.my.id — No supabase.co redirect)
+    ---------------------------------------------------------------------- */
+    let gisScriptPromise = null;
+    let currentGisRawNonce = null;
+
+    function loadGisScript() {
+        if (window.google?.accounts?.id) return Promise.resolve();
+        if (gisScriptPromise) return gisScriptPromise;
+        gisScriptPromise = new Promise((resolve, reject) => {
+            const s = document.createElement("script");
+            s.src = "https://accounts.google.com/gsi/client";
+            s.async = true;
+            s.defer = true;
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error("Gagal memuat Google Identity Services."));
+            document.head.appendChild(s);
+        });
+        return gisScriptPromise;
+    }
+
+    async function generateNoncePair() {
+        const arr = new Uint8Array(24);
+        crypto.getRandomValues(arr);
+        const rawNonce = Array.from(arr, b => b.toString(16).padStart(2, "0")).join("");
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawNonce));
+        const hashedNonce = Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, "0")).join("");
+        return { rawNonce, hashedNonce };
+    }
+
+    async function initGoogleSignInButton() {
+        const clientId = window.EBOOKHUB_GOOGLE_CLIENT_ID;
+        const slot = document.getElementById("googleSignInSlot");
+        if (!clientId || !slot || !window.crypto?.subtle) return;
+
+        try {
+            await loadGisScript();
+            const { rawNonce, hashedNonce } = await generateNoncePair();
+            currentGisRawNonce = rawNonce;
+
+            window.google.accounts.id.initialize({
+                client_id: clientId,
+                nonce: hashedNonce,
+                ux_mode: "popup",
+                callback: async response => {
+                    if (!response?.credential || !window.sb) return;
+                    const { data, error } = await window.sb.auth.signInWithIdToken({
+                        provider: "google",
+                        token: response.credential,
+                        nonce: currentGisRawNonce
+                    });
+
+                    if (error) {
+                        showToast("Gagal masuk dengan Google: " + error.message, "error");
+                        return;
+                    }
+
+                    const user = await hydrateSession(data.session);
+                    closeAuthModal();
+                    showToast(`Selamat datang, ${user?.name || "Pengguna"}.`, "success");
+                    if (postLoginCallback) {
+                        const cb = postLoginCallback;
+                        postLoginCallback = null;
+                        cb(user);
+                    }
+                }
+            });
+
+            slot.innerHTML = "";
+            const width = Math.min(390, Math.max(260, slot.clientWidth || 340));
+            window.google.accounts.id.renderButton(slot, {
+                theme: "outline",
+                size: "large",
+                type: "standard",
+                shape: "rectangular",
+                text: "continue_with",
+                logo_alignment: "left",
+                locale: "id",
+                width
+            });
+        } catch (err) {
+            console.warn("[EbookHub] GIS fallback:", err.message);
+        }
+    }
+
+    /* ----------------------------------------------------------------------
        Auth Modal Logic
     ---------------------------------------------------------------------- */
     let postLoginCallback = null;
@@ -353,6 +440,7 @@
         postLoginCallback = typeof onSuccess === "function" ? onSuccess : null;
         switchAuthTab(tab);
         document.getElementById("authModal").classList.add("open");
+        initGoogleSignInButton();
     }
 
     function closeAuthModal() {
