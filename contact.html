@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hubungi Kami | EbookHub</title>
+    <meta name="description" content="Hubungi tim layanan pengguna EbookHub untuk bantuan transaksi, akses file, verifikasi penjual, atau laporan hak cipta.">
     <link rel="icon" href="favicon.ico">
-    <link rel="stylesheet" href="assets/css/style.css?v=3">
+    <link rel="stylesheet" href="assets/css/style.css?v=23">
 </head>
 <body>
     <header class="navbar">
@@ -26,40 +27,89 @@
         </div>
     </header>
 
-    <section class="page-hero">
+    <section class="legal-hero" style="padding-bottom:28px;">
         <div class="container">
+            <nav class="legal-breadcrumb" aria-label="Breadcrumb">
+                <a href="index.html">Beranda</a>
+                <span>/</span>
+                <span aria-current="page">Hubungi Kami</span>
+            </nav>
             <span class="section-kicker">Layanan Pengguna</span>
             <h1>Hubungi Tim EbookHub</h1>
-            <p>Kendala akses file, pertanyaan seputar verifikasi penjual, atau laporan pelanggaran hak cipta dapat disampaikan di sini.</p>
+            <p class="legal-hero-desc" style="margin-bottom:0;">Kendala akses file, pertanyaan seputar verifikasi penjual, pencairan saldo, atau laporan pelanggaran hak cipta dapat Anda kirim langsung dari sini.</p>
         </div>
     </section>
 
     <main class="container">
-        <div class="content-card">
-            <h2>Email Layanan</h2>
-            <p><strong><a href="mailto:support.ebookhub@gmail.com">support.ebookhub@gmail.com</a></strong> — Layanan bantuan untuk transaksi pembelian, kendala tautan file, serta verifikasi akun penjual.</p>
+        <div class="contact-grid">
+            <div class="contact-info-stack">
+                <div class="contact-info-card is-highlight">
+                    <div class="contact-info-label">Email Layanan Resmi</div>
+                    <h3>Bantuan Transaksi &amp; Akun</h3>
+                    <p>Untuk kendala tautan file, status pembayaran Midtrans, verifikasi toko penjual, dan pengajuan refund.</p>
+                    <a class="contact-mail-link" href="mailto:support.ebookhub@gmail.com">support.ebookhub@gmail.com</a>
+                </div>
 
-            <h2>Jam Operasional</h2>
-            <p>Senin &ndash; Sabtu, pukul 08.00 &ndash; 21.00 WIB. Transaksi dan pengiriman tautan file berjalan otomatis 24 jam.</p>
+                <div class="contact-info-card">
+                    <div class="contact-info-label">Jam Operasional</div>
+                    <h3>Senin &ndash; Sabtu, 08.00 &ndash; 21.00 WIB</h3>
+                    <p>Tim layanan kami membalas pesan secara berurutan pada jam operasional. Transaksi pembelian dan pengiriman tautan file tetap berjalan otomatis 24 jam.</p>
+                </div>
 
-            <h2>Kirim Pesan</h2>
-            <form id="contactForm" style="margin-top:14px;">
-                <div class="form-row-2">
-                    <div class="form-group">
-                        <label for="cName">Nama Lengkap</label>
-                        <input type="text" id="cName" class="form-control" placeholder="Nama Anda" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="cEmail">Email</label>
-                        <input type="email" id="cEmail" class="form-control" placeholder="nama@email.com" required>
+                <div class="contact-info-card">
+                    <div class="contact-info-label">Tautan Cepat</div>
+                    <h3>Panduan &amp; Dokumen Legal</h3>
+                    <div class="contact-quick-links">
+                        <a href="index.html#faq">Lihat Pertanyaan Umum (FAQ) &rarr;</a>
+                        <a href="refund.html">Kebijakan Refund &amp; Laporan Hak Cipta &rarr;</a>
+                        <a href="terms.html">Syarat &amp; Ketentuan Marketplace &rarr;</a>
+                        <a href="privacy.html">Kebijakan Privasi Data &rarr;</a>
                     </div>
                 </div>
-                <div class="form-group">
-                    <label for="cMsg">Pesan</label>
-                    <textarea id="cMsg" class="form-control" rows="4" placeholder="Tuliskan pertanyaan atau kendala Anda..." required></textarea>
-                </div>
-                <button type="submit" class="btn btn-primary">Kirim Pesan</button>
-            </form>
+            </div>
+
+            <div class="contact-form-card">
+                <h2>Kirim Pesan Langsung</h2>
+                <p class="contact-form-sub">Pesan yang Anda kirim akan langsung masuk ke email resmi tim EbookHub dan dibalas ke alamat email Anda.</p>
+
+                <form id="contactForm">
+                    <div class="hp-field" aria-hidden="true">
+                        <label for="cWebsite">Website</label>
+                        <input type="text" id="cWebsite" name="website" tabindex="-1" autocomplete="off">
+                    </div>
+
+                    <div class="form-row-2">
+                        <div class="form-group">
+                            <label for="cName">Nama Lengkap</label>
+                            <input type="text" id="cName" class="form-control" placeholder="Nama Anda" required minlength="2">
+                        </div>
+                        <div class="form-group">
+                            <label for="cEmail">Email Aktif</label>
+                            <input type="email" id="cEmail" class="form-control" placeholder="nama@email.com" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cTopic">Topik Pesan</label>
+                        <select id="cTopic" class="form-control">
+                            <option value="Kendala Transaksi / Akses File">Kendala Transaksi / Akses File</option>
+                            <option value="Verifikasi &amp; Toko Penjual">Verifikasi &amp; Toko Penjual</option>
+                            <option value="Pencairan Dana (Payout)">Pencairan Dana (Payout)</option>
+                            <option value="Pengajuan Refund">Pengajuan Refund</option>
+                            <option value="Laporan Hak Cipta">Laporan Hak Cipta</option>
+                            <option value="Pertanyaan Umum">Pertanyaan Umum</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cMsg">Pesan</label>
+                        <textarea id="cMsg" class="form-control" rows="5" placeholder="Jelaskan pertanyaan atau kendala Anda (sertakan nomor pesanan jika terkait transaksi)..." required minlength="10"></textarea>
+                    </div>
+
+                    <button type="submit" id="contactSubmitBtn" class="btn btn-primary">Kirim Pesan</button>
+                    <div id="contactStatusMsg" class="contact-status-msg" role="status" aria-live="polite"></div>
+                </form>
+            </div>
         </div>
     </main>
 
@@ -80,14 +130,59 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/supabase-client.js?v=4"></script>
-    <script src="assets/js/data.js?v=3"></script>
-    <script src="assets/js/auth.js?v=5"></script>
+    <script src="assets/js/data.js?v=12"></script>
+    <script src="assets/js/auth.js?v=18"></script>
     <script>
-        document.getElementById("contactForm")?.addEventListener("submit", e => {
-            e.preventDefault();
-            e.target.reset();
-            window.EbookHubAuth?.showToast("Pesan Anda terkirim. Tim kami akan membalas melalui email.", "success");
-        });
+        (function () {
+            const form = document.getElementById("contactForm");
+            const btn = document.getElementById("contactSubmitBtn");
+            const statusBox = document.getElementById("contactStatusMsg");
+            if (!form || !btn || !statusBox) return;
+
+            function setStatus(type, html) {
+                statusBox.className = "contact-status-msg " + (type === "success" ? "is-success" : "is-error");
+                statusBox.innerHTML = html;
+            }
+
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const name = document.getElementById("cName").value.trim();
+                const email = document.getElementById("cEmail").value.trim();
+                const topic = document.getElementById("cTopic").value;
+                const message = document.getElementById("cMsg").value.trim();
+                const website = document.getElementById("cWebsite").value;
+
+                statusBox.className = "contact-status-msg";
+                statusBox.textContent = "";
+                btn.disabled = true;
+                btn.textContent = "Mengirim pesan...";
+
+                try {
+                    if (!window.sb) throw new Error("Koneksi layanan belum siap.");
+                    const { data, error } = await window.sb.functions.invoke("contact-form", {
+                        body: { name, email, topic, message, website }
+                    });
+
+                    if (error || data?.error) {
+                        const msg = data?.error || error?.message || "Gagal mengirim pesan.";
+                        throw new Error(msg);
+                    }
+
+                    form.reset();
+                    setStatus("success", "<strong>Pesan terkirim!</strong> Terima kasih telah menghubungi EbookHub. Tim kami akan membalas ke email Anda secepatnya.");
+                    window.EbookHubAuth?.showToast("Pesan berhasil dikirim ke tim EbookHub.", "success");
+                } catch (err) {
+                    setStatus(
+                        "error",
+                        `Gagal mengirim melalui formulir (${err.message}). Silakan kirim langsung ke <a href="mailto:support.ebookhub@gmail.com" style="color:inherit;font-weight:700;text-decoration:underline;">support.ebookhub@gmail.com</a>.`
+                    );
+                    window.EbookHubAuth?.showToast("Gagal mengirim pesan. Coba kirim via email langsung.", "error");
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = "Kirim Pesan";
+                }
+            });
+        })();
     </script>
 </body>
 </html>

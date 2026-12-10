@@ -17,6 +17,46 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+function escapeHtml(str: string): string {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatRupiah(amount: number): string {
+  return "Rp " + Math.round(Number(amount || 0)).toLocaleString("id-ID");
+}
+
+async function sendResendEmail(
+  resendApiKey: string,
+  fromEmail: string,
+  to: string,
+  subject: string,
+  html: string
+) {
+  if (!resendApiKey || !to) return;
+  try {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [to],
+        subject,
+        html,
+      }),
+    });
+  } catch {
+    // Email notification failure must never break payment webhook
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") {
     return new Response("Method Not Allowed", { status: 405 });
@@ -26,6 +66,8 @@ Deno.serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const midtransServerKey = Deno.env.get("MIDTRANS_SERVER_KEY") ?? "";
+    const resendApiKey = Deno.env.get("RESEND_API_KEY") ?? "";
+    const fromEmail = Deno.env.get("OTP_FROM_EMAIL") ?? "EbookHub <noreply@ebookhub.my.id>";
 
     if (!midtransServerKey) {
       return new Response(JSON.stringify({ error: "MIDTRANS_SERVER_KEY belum diatur." }), {
@@ -78,7 +120,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: order, error: fetchErr } = await adminClient
       .from("orders")
-      .select("id, status, total, items, coupon_code")
+      .select("id, status, total, items, coupon_code, user_email, user_name")
       .eq("id", orderId)
       .maybeSingle();
 
@@ -121,11 +163,13 @@ Deno.serve(async (req: Request) => {
 
     if (newStatus === "paid") {
       const items = Array.isArray(order.items) ? order.items : [];
+      const sellerMap = new Map<string, Array<{ title: string; price: number }>>();
+
       for (const item of items) {
         if (!item?.id) continue;
         const { data: prod } = await adminClient
           .from("products")
-          .select("sales")
+          .select("sales, seller_id, title, price")
           .eq("id", item.id)
           .maybeSingle();
         if (prod) {
@@ -133,6 +177,16 @@ Deno.serve(async (req: Request) => {
             .from("products")
             .update({ sales: Number(prod.sales || 0) + 1 })
             .eq("id", item.id);
+        }
+
+        const sellerId = String(item.seller_id || prod?.seller_id || "").trim();
+        if (sellerId) {
+          const list = sellerMap.get(sellerId) ?? [];
+          list.push({
+            title: String(item.title || prod?.title || "Produk Digital"),
+            price: Number(item.price ?? prod?.price ?? 0),
+          });
+          sellerMap.set(sellerId, list);
         }
       }
 
@@ -147,6 +201,110 @@ Deno.serve(async (req: Request) => {
             .from("coupons")
             .update({ used_count: Number(coupon.used_count || 0) + 1 })
             .eq("code", order.coupon_code);
+        }
+      }
+
+      // Kirim email notifikasi ke pembeli & penjual (non-blocking)
+      if (resendApiKey) {
+        try {
+          const buyerEmail = String(order.user_email || "").trim();
+          const buyerName = escapeHtml(String(order.user_name || buyerEmail.split("@")[0] || "Pembeli"));
+
+          if (buyerEmail) {
+            const itemsRows = items
+              .map(
+                (it: { title?: string; price?: number }) => `
+                  <tr>
+                    <td style="padding:10px 12px;color:#1c1917;border-bottom:1px solid #e5e0d5;">${escapeHtml(it.title || "Produk Digital")}</td>
+                    <td style="padding:10px 12px;color:#1c1917;font-weight:600;text-align:right;border-bottom:1px solid #e5e0d5;white-space:nowrap;">${formatRupiah(Number(it.price || 0))}</td>
+                  </tr>
+                `
+              )
+              .join("");
+
+            const buyerHtml = `
+              <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:28px 20px;background:#faf8f5;color:#1c1917;">
+                <div style="background:#ffffff;border:1px solid #e5e0d5;border-radius:14px;padding:28px 24px;">
+                  <div style="display:inline-block;padding:5px 12px;border-radius:999px;background:#e7f6ef;color:#0f6b4a;font-size:12px;font-weight:700;margin-bottom:12px;">Pembayaran Berhasil</div>
+                  <h1 style="font-size:20px;margin:0 0 8px;color:#1c1917;">Terima kasih atas pembelian Anda!</h1>
+                  <p style="font-size:14px;line-height:1.65;color:#44403c;margin:0 0 18px;">
+                    Halo <strong>${buyerName}</strong>, pesanan <strong>#${escapeHtml(orderId)}</strong> telah lunas. Produk digital Anda sudah siap diakses kapan saja di menu <strong>Akun Saya &rarr; Pembelian</strong>.
+                  </p>
+                  <table style="width:100%;border-collapse:collapse;font-size:13px;background:#faf8f5;border:1px solid #e5e0d5;border-radius:8px;margin-bottom:20px;">
+                    ${itemsRows}
+                    <tr>
+                      <td style="padding:11px 12px;color:#1c1917;font-weight:700;">Total Dibayar</td>
+                      <td style="padding:11px 12px;color:#14532d;font-weight:800;text-align:right;">${formatRupiah(Number(order.total || 0))}</td>
+                    </tr>
+                  </table>
+                  <a href="https://ebookhub.my.id/" style="display:inline-block;padding:12px 22px;background:#14532d;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">Buka Pesanan &amp; Akses File</a>
+                  <p style="font-size:12px;color:#78716c;margin:18px 0 0;line-height:1.5;">
+                    Ada kendala tautan file? Balas ke <a href="mailto:support.ebookhub@gmail.com" style="color:#14532d;">support.ebookhub@gmail.com</a> dengan menyertakan nomor pesanan Anda.
+                  </p>
+                </div>
+                <p style="text-align:center;font-size:11px;color:#78716c;margin-top:16px;">&copy; 2026 EbookHub &middot; ebookhub.my.id</p>
+              </div>
+            `;
+
+            await sendResendEmail(
+              resendApiKey,
+              fromEmail,
+              buyerEmail,
+              `Struk Pembelian #${orderId} — Produk Siap Diakses | EbookHub`,
+              buyerHtml
+            );
+          }
+
+          // Notifikasi ke masing-masing penjual
+          for (const [sellerId, sellerItems] of sellerMap.entries()) {
+            const { data: sellerAuth } = await adminClient.auth.admin.getUserById(sellerId);
+            const sellerEmail = sellerAuth?.user?.email;
+            if (!sellerEmail) continue;
+
+            const grossSum = sellerItems.reduce((acc, s) => acc + s.price, 0);
+            const netSum = Math.round(grossSum * 0.95);
+            const listHtml = sellerItems
+              .map(
+                (s) => `
+                  <tr>
+                    <td style="padding:10px 12px;color:#1c1917;border-bottom:1px solid #e5e0d5;">${escapeHtml(s.title)}</td>
+                    <td style="padding:10px 12px;color:#1c1917;font-weight:600;text-align:right;border-bottom:1px solid #e5e0d5;">${formatRupiah(s.price)}</td>
+                  </tr>
+                `
+              )
+              .join("");
+
+            const sellerHtml = `
+              <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:28px 20px;background:#faf8f5;color:#1c1917;">
+                <div style="background:#ffffff;border:1px solid #e5e0d5;border-radius:14px;padding:28px 24px;">
+                  <div style="display:inline-block;padding:5px 12px;border-radius:999px;background:#e7f6ef;color:#0f6b4a;font-size:12px;font-weight:700;margin-bottom:12px;">Penjualan Baru</div>
+                  <h1 style="font-size:20px;margin:0 0 8px;color:#1c1917;">Selamat! Produk Anda Terjual</h1>
+                  <p style="font-size:14px;line-height:1.65;color:#44403c;margin:0 0 18px;">
+                    Pesanan <strong>#${escapeHtml(orderId)}</strong> dari <strong>${buyerName}</strong> telah lunas. Saldo bersih (95% setelah biaya platform 5%) otomatis ditambahkan ke <strong>Keuangan Toko</strong> Anda.
+                  </p>
+                  <table style="width:100%;border-collapse:collapse;font-size:13px;background:#faf8f5;border:1px solid #e5e0d5;border-radius:8px;margin-bottom:20px;">
+                    ${listHtml}
+                    <tr>
+                      <td style="padding:11px 12px;color:#1c1917;font-weight:700;">Bersih Diterima (95%)</td>
+                      <td style="padding:11px 12px;color:#14532d;font-weight:800;text-align:right;">+${formatRupiah(netSum)}</td>
+                    </tr>
+                  </table>
+                  <a href="https://ebookhub.my.id/seller.html" style="display:inline-block;padding:12px 22px;background:#14532d;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">Lihat Saldo &amp; Mutasi Toko</a>
+                </div>
+                <p style="text-align:center;font-size:11px;color:#78716c;margin-top:16px;">&copy; 2026 EbookHub &middot; ebookhub.my.id</p>
+              </div>
+            `;
+
+            await sendResendEmail(
+              resendApiKey,
+              fromEmail,
+              sellerEmail,
+              `Penjualan Baru +${formatRupiah(netSum)} (#${orderId}) — EbookHub`,
+              sellerHtml
+            );
+          }
+        } catch {
+          // Abaikan error email agar webhook pembayaran tetap sukses 200 OK
         }
       }
     }

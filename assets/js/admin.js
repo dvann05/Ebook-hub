@@ -382,19 +382,22 @@
         // Payout Paid / Reject
         root.querySelectorAll("[data-payout-paid]").forEach(btn => {
             btn.addEventListener("click", async () => {
+                const payoutId = btn.dataset.payoutPaid;
                 const note = prompt("Catatan transfer (opsional, mis. No. Referensi Bank):", "Sudah ditransfer");
                 if (note === null) return;
                 btn.disabled = true;
                 const { error } = await window.sb
                     .from("payout_requests")
                     .update({ status: "paid", admin_note: note.trim(), processed_at: new Date().toISOString() })
-                    .eq("id", btn.dataset.payoutPaid)
+                    .eq("id", payoutId)
                     .eq("status", "pending");
                 if (error) {
                     btn.disabled = false;
                     window.EbookHubAuth?.showToast("Gagal memperbarui payout: " + error.message, "error");
                     return;
                 }
+                // Kirim notifikasi email ke penjual (non-blocking)
+                window.sb.functions.invoke("notify-payout", { body: { payout_id: payoutId } }).catch(() => {});
                 window.EbookHubAuth?.showToast("Payout ditandai sudah ditransfer!", "success");
                 await fetchAdminData();
                 renderAdmin();
@@ -403,19 +406,22 @@
 
         root.querySelectorAll("[data-payout-reject]").forEach(btn => {
             btn.addEventListener("click", async () => {
+                const payoutId = btn.dataset.payoutReject;
                 const note = prompt("Alasan penolakan payout:", "Data rekening tidak sesuai");
                 if (note === null) return;
                 btn.disabled = true;
                 const { error } = await window.sb
                     .from("payout_requests")
                     .update({ status: "rejected", admin_note: note.trim(), processed_at: new Date().toISOString() })
-                    .eq("id", btn.dataset.payoutReject)
+                    .eq("id", payoutId)
                     .eq("status", "pending");
                 if (error) {
                     btn.disabled = false;
                     window.EbookHubAuth?.showToast("Gagal menolak payout: " + error.message, "error");
                     return;
                 }
+                // Kirim notifikasi email ke penjual (non-blocking)
+                window.sb.functions.invoke("notify-payout", { body: { payout_id: payoutId } }).catch(() => {});
                 window.EbookHubAuth?.showToast("Permintaan payout ditolak.", "info");
                 await fetchAdminData();
                 renderAdmin();
