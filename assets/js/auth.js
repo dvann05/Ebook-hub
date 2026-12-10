@@ -1855,8 +1855,18 @@
         const isVer = user && user.sellerVerification?.status === "verified";
 
         if (container) {
+            const homeBtnHtml = `
+                <a href="https://ebookhub.my.id" class="nav-home-btn" title="Kembali ke Beranda" aria-label="Beranda">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                    </svg>
+                    <span class="nav-home-label">Home</span>
+                </a>
+            `;
             if (user) {
                 container.innerHTML = `
+                    ${homeBtnHtml}
                     <button type="button" class="user-menu-btn" id="openAccountBtn" title="Akun Saya">
                         <span class="user-avatar">${escapeHtml(user.name.charAt(0).toUpperCase())}</span>
                         <span class="user-menu-name">${escapeHtml(user.name)}</span>
@@ -1866,6 +1876,7 @@
                 document.getElementById("openAccountBtn")?.addEventListener("click", () => openAccountModal("profile"));
             } else {
                 container.innerHTML = `
+                    ${homeBtnHtml}
                     <button type="button" class="btn btn-ghost btn-ghost-desktop" id="navLoginBtn">Masuk</button>
                     <button type="button" class="btn btn-primary btn-sm" id="navRegisterBtn">Daftar</button>
                 `;
