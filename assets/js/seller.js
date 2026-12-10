@@ -810,6 +810,84 @@
         }
     }
 
+    const MIN_PAYOUT_AMOUNT = 25000;
+
+    function showPayoutNoticeModal({ title, message, liveBalance, requestedAmount = null, showProgress = false, primaryLabel = "Mengerti", onPrimary = null, secondaryLabel = "", onSecondary = null }) {
+        const modal = document.getElementById("payoutNoticeModal");
+        const body = document.getElementById("payoutNoticeBody");
+        if (!modal || !body) {
+            window.EbookHubAuth?.showToast(message || title, "info");
+            return;
+        }
+
+        const safeBalance = Math.max(0, Number(liveBalance || 0));
+        const shortfall = Math.max(0, MIN_PAYOUT_AMOUNT - safeBalance);
+        const progressPct = Math.min(100, Math.round((safeBalance / MIN_PAYOUT_AMOUNT) * 100));
+
+        body.innerHTML = `
+            <div class="payout-notice-head">
+                <div class="payout-notice-icon" aria-hidden="true">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                        <line x1="2" y1="10" x2="22" y2="10"></line>
+                        <circle cx="17" cy="15" r="1.5"></circle>
+                    </svg>
+                </div>
+                <h3 id="payoutNoticeTitle">${esc(title)}</h3>
+                <p>${esc(message)}</p>
+            </div>
+
+            <div class="payout-notice-card">
+                <div class="payout-notice-row">
+                    <span>Minimal Penarikan</span>
+                    <strong>${fmt(MIN_PAYOUT_AMOUNT)}</strong>
+                </div>
+                <div class="payout-notice-row is-highlight">
+                    <span>Saldo Saat Ini (Realtime)</span>
+                    <strong>${fmt(safeBalance)}</strong>
+                </div>
+                ${requestedAmount !== null && requestedAmount > 0 ? `
+                    <div class="payout-notice-row">
+                        <span>Nominal Diajukan</span>
+                        <strong>${fmt(requestedAmount)}</strong>
+                    </div>
+                ` : ""}
+                ${showProgress && shortfall > 0 ? `
+                    <div class="payout-notice-row is-warn">
+                        <span>Kekurangan Saldo</span>
+                        <strong>${fmt(shortfall)}</strong>
+                    </div>
+                    <div class="payout-progress-wrap">
+                        <div class="payout-progress-label">
+                            <span>Progres menuju batas pencairan</span>
+                            <strong>${progressPct}%</strong>
+                        </div>
+                        <div class="payout-progress-track">
+                            <div class="payout-progress-fill" style="width:${progressPct}%;"></div>
+                        </div>
+                    </div>
+                ` : ""}
+            </div>
+
+            <div class="payout-notice-actions">
+                ${secondaryLabel ? `<button type="button" class="btn btn-secondary" id="payoutNoticeSecondaryBtn">${esc(secondaryLabel)}</button>` : ""}
+                <button type="button" class="btn btn-primary" id="payoutNoticePrimaryBtn">${esc(primaryLabel)}</button>
+            </div>
+        `;
+
+        const closeModal = () => modal.classList.remove("open");
+        body.querySelector("#payoutNoticePrimaryBtn")?.addEventListener("click", () => {
+            closeModal();
+            if (typeof onPrimary === "function") onPrimary();
+        });
+        body.querySelector("#payoutNoticeSecondaryBtn")?.addEventListener("click", () => {
+            closeModal();
+            if (typeof onSecondary === "function") onSecondary();
+        });
+
+        modal.classList.add("open");
+    }
+
     async function loadSellerPayoutSection(user, ver) {
         const body = document.getElementById("sellerPayoutBody");
         if (!body || !window.sb) return;
@@ -894,14 +972,14 @@
                             <label for="payoutAmountInput" style="font-size:0.8rem;font-weight:600;margin:0;">Nominal Penarikan (Min. Rp 25.000)</label>
                             ${canWithdraw ? `<button type="button" id="payoutFillMaxBtn" style="background:none;border:none;padding:0;font-size:0.78rem;font-weight:600;color:var(--brand);cursor:pointer;text-decoration:underline;">Tarik Semua (${fmt(available)})</button>` : ""}
                         </div>
-                        <input type="number" id="payoutAmountInput" class="form-control" min="25000" max="${available}" step="1" inputmode="numeric" placeholder="Contoh: 25000" ${!canWithdraw ? "disabled" : ""}>
+                        <input type="number" id="payoutAmountInput" class="form-control" min="25000" step="1" inputmode="numeric" placeholder="Contoh: 25000">
                         <span class="form-hint">
                             ${hasBank
                                 ? `Rekening tujuan: <strong>${esc(latestVer.bankName)}</strong> &middot; ${esc(maskAccount(latestVer.bankAccount))} (${esc(latestVer.bankHolder)}) &middot; <button type="button" id="payoutEditBankBtn" style="background:none;border:none;padding:0;color:var(--brand);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;">Ubah Rekening</button>`
                                 : `Data rekening pencairan belum lengkap. <button type="button" id="payoutEditBankBtn" style="background:none;border:none;padding:0;color:var(--brand);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;">Lengkapi di Edit Profil Toko</button>`}
                         </span>
                     </div>
-                    <button type="submit" class="btn btn-primary" id="payoutSubmitBtn" ${!canWithdraw ? "disabled" : ""}>
+                    <button type="submit" class="btn btn-primary" id="payoutSubmitBtn">
                         Ajukan Penarikan
                     </button>
                 </form>
@@ -959,29 +1037,99 @@
                 const submitBtn = body.querySelector("#payoutSubmitBtn");
                 errEl.textContent = "";
 
-                if (!hasBank) {
-                    errEl.textContent = "Lengkapi rekening pencairan terlebih dahulu melalui Edit Profil Toko.";
-                    return;
-                }
-
                 const rawVal = String(amtEl.value || "").trim();
-                const amount = Math.floor(Number(rawVal));
-                if (!rawVal || !Number.isFinite(amount) || amount < 25000) {
-                    errEl.textContent = "Minimal penarikan dana adalah Rp 25.000.";
-                    return;
-                }
-                if (amount > available) {
-                    errEl.textContent = `Saldo siap cair Anda saat ini ${fmt(available)}.`;
-                    return;
-                }
+                const amount = Math.floor(Number(rawVal || 0));
 
                 submitBtn.disabled = true;
+                submitBtn.textContent = "Memeriksa saldo...";
+
+                // Ambil saldo realtime terbaru dari Supabase
+                let liveAvailable = available;
+                try {
+                    const liveRes = await window.sb.rpc("get_seller_balance");
+                    if (!liveRes.error && liveRes.data) {
+                        liveAvailable = Number(liveRes.data.available_balance || 0);
+                    }
+                } catch (_) {
+                    // fallback ke saldo terakhir yang dimuat
+                }
+
+                const resetSubmitBtn = () => {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = "Ajukan Penarikan";
+                };
+
+                if (liveAvailable < MIN_PAYOUT_AMOUNT) {
+                    resetSubmitBtn();
+                    showPayoutNoticeModal({
+                        title: "Saldo Belum Mencukupi",
+                        message: `Minimal penarikan Rp 25.000. Saldo saat ini ${fmt(liveAvailable)}.`,
+                        liveBalance: liveAvailable,
+                        requestedAmount: amount > 0 ? amount : null,
+                        showProgress: true,
+                        primaryLabel: "Mengerti"
+                    });
+                    if (liveAvailable !== available) {
+                        loadSellerPayoutSection(user, window.EbookHubAuth?.getSellerVerification?.() || latestVer);
+                    }
+                    return;
+                }
+
+                if (!hasBank) {
+                    resetSubmitBtn();
+                    showPayoutNoticeModal({
+                        title: "Rekening Belum Lengkap",
+                        message: "Lengkapi data rekening bank atau e-wallet di Edit Profil Toko sebelum mengajukan penarikan.",
+                        liveBalance: liveAvailable,
+                        primaryLabel: "Lengkapi Rekening",
+                        onPrimary: () => {
+                            openEditStoreModal();
+                            setTimeout(() => document.getElementById("esBankName")?.focus(), 80);
+                        },
+                        secondaryLabel: "Nanti Saja"
+                    });
+                    return;
+                }
+
+                if (!rawVal || !Number.isFinite(amount) || amount < MIN_PAYOUT_AMOUNT) {
+                    resetSubmitBtn();
+                    showPayoutNoticeModal({
+                        title: "Nominal Minimal Rp 25.000",
+                        message: `Minimal penarikan Rp 25.000. Saldo saat ini ${fmt(liveAvailable)}.`,
+                        liveBalance: liveAvailable,
+                        requestedAmount: amount > 0 ? amount : null,
+                        primaryLabel: "Isi Rp 25.000",
+                        onPrimary: () => {
+                            amtEl.value = String(MIN_PAYOUT_AMOUNT);
+                            amtEl.focus();
+                        },
+                        secondaryLabel: "Tutup"
+                    });
+                    return;
+                }
+
+                if (amount > liveAvailable) {
+                    resetSubmitBtn();
+                    showPayoutNoticeModal({
+                        title: "Nominal Melebihi Saldo",
+                        message: `Nominal yang Anda masukkan melebihi saldo siap cair. Saldo saat ini ${fmt(liveAvailable)}.`,
+                        liveBalance: liveAvailable,
+                        requestedAmount: amount,
+                        primaryLabel: `Tarik Semua (${fmt(liveAvailable)})`,
+                        onPrimary: () => {
+                            amtEl.value = String(Math.floor(liveAvailable));
+                            amtEl.focus();
+                        },
+                        secondaryLabel: "Tutup"
+                    });
+                    return;
+                }
+
                 submitBtn.textContent = "Mengirim...";
                 const { error } = await window.sb.rpc("request_seller_payout", { p_amount: amount });
                 if (error) {
                     errEl.textContent = error.message;
-                    submitBtn.disabled = false;
-                    submitBtn.textContent = "Ajukan Penarikan";
+                    resetSubmitBtn();
                     return;
                 }
 
@@ -1039,6 +1187,13 @@
         document.getElementById("closeSellerPreviewModal")?.addEventListener("click", () => previewModal?.classList.remove("open"));
         previewModal?.addEventListener("click", e => {
             if (e.target === previewModal) previewModal.classList.remove("open");
+        });
+
+        // Payout Notice Modal Close
+        const payoutNoticeModal = document.getElementById("payoutNoticeModal");
+        document.getElementById("closePayoutNoticeModal")?.addEventListener("click", () => payoutNoticeModal?.classList.remove("open"));
+        payoutNoticeModal?.addEventListener("click", e => {
+            if (e.target === payoutNoticeModal) payoutNoticeModal.classList.remove("open");
         });
 
         // Multi-Photo Input

@@ -15,7 +15,7 @@
     <link rel="icon" type="image/svg+xml" href="assets/images/logo/logo.svg">
     <link rel="icon" href="favicon.ico?v=2" sizes="any">
     <link rel="apple-touch-icon" href="favicon-180x180.png?v=2">
-    <link rel="stylesheet" href="assets/css/style.css?v=13">
+    <link rel="stylesheet" href="assets/css/style.css?v=14">
 </head>
 <body>
 
@@ -291,10 +291,20 @@
         </div>
     </div>
 
+    <!-- ======================================================================
+         PAYOUT NOTICE MODAL (Editorial Style)
+    ====================================================================== -->
+    <div class="modal-backdrop" id="payoutNoticeModal" role="dialog" aria-modal="true" aria-labelledby="payoutNoticeTitle">
+        <div class="modal-box payout-notice-box">
+            <button type="button" class="modal-close" id="closePayoutNoticeModal" aria-label="Tutup">&times;</button>
+            <div id="payoutNoticeBody"></div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/supabase-client.js?v=6"></script>
     <script src="assets/js/data.js?v=10"></script>
     <script src="assets/js/auth.js?v=15"></script>
-    <script src="assets/js/seller.js?v=7"></script>
+    <script src="assets/js/seller.js?v=8"></script>
 </body>
 </html>

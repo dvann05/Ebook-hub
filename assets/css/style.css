@@ -3644,6 +3644,127 @@ textarea.form-control {
     border-radius: var(--r-md);
 }
 
+/* ==========================================================================
+   Payout Notice Modal (Editorial Style)
+   ========================================================================== */
+#payoutNoticeModal {
+    z-index: 1250;
+}
+
+.payout-notice-box {
+    max-width: 430px;
+    padding: 26px 24px 22px;
+}
+
+.payout-notice-head {
+    text-align: center;
+    margin-bottom: 16px;
+}
+
+.payout-notice-icon {
+    width: 56px;
+    height: 56px;
+    margin: 0 auto 12px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+    border: 1px solid #fed7aa;
+    color: #c2410c;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 20px rgba(194, 65, 12, 0.12);
+}
+
+.payout-notice-head h3 {
+    font-family: var(--font-serif);
+    font-size: 1.42rem;
+    line-height: 1.2;
+    color: var(--ink);
+    margin-bottom: 6px;
+}
+
+.payout-notice-head p {
+    font-size: 0.87rem;
+    color: var(--muted);
+    line-height: 1.5;
+}
+
+.payout-notice-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    padding: 14px 16px;
+    margin-bottom: 16px;
+}
+
+.payout-notice-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 0.85rem;
+    color: var(--ink-2);
+    padding: 5px 0;
+}
+
+.payout-notice-row + .payout-notice-row {
+    border-top: 1px dashed var(--border);
+}
+
+.payout-notice-row strong {
+    font-size: 0.92rem;
+    color: var(--ink);
+}
+
+.payout-notice-row.is-highlight strong {
+    color: var(--brand);
+    font-size: 1rem;
+}
+
+.payout-notice-row.is-warn strong {
+    color: #c2410c;
+}
+
+.payout-progress-wrap {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+}
+
+.payout-progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+}
+
+.payout-progress-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+}
+
+.payout-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--brand) 0%, #d97706 100%);
+    transition: width 0.35s ease;
+}
+
+.payout-notice-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+
+.payout-notice-actions .btn {
+    flex: 1 1 120px;
+}
+
 .admin-coupon-form {
     padding: 16px;
     background: var(--bg);
