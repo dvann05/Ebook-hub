@@ -664,7 +664,9 @@
 
         root.innerHTML = `
             <!-- Seller Profile Header Card -->
-            <section class="seller-profile-card">
+            <section class="seller-profile-card has-banner">
+                <div class="store-banner-strip" aria-hidden="true"></div>
+                <div class="seller-profile-inner">
                 <div class="seller-profile-top">
                     <div class="seller-identity">
                         ${window.EbookHubAuth?.renderSellerAvatarHtml
@@ -738,6 +740,7 @@
                         <span>Rata-rata Rating</span>
                         <strong>&#9733; ${avgRating}</strong>
                     </div>
+                </div>
                 </div>
             </section>
 

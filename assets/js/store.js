@@ -9,6 +9,7 @@
 
     let publicProfile = null;
     let storeSearch = "";
+    let storeCategory = "Semua";
     let storeSort = "newest";
 
     function esc(str) {
@@ -95,7 +96,13 @@
             ? (sellerProducts.reduce((sum, p) => sum + Number(p.rating || 5), 0) / sellerProducts.length).toFixed(1)
             : "5.0";
 
+        const storeCategories = ["Semua", ...Array.from(new Set(sellerProducts.map(p => p.category).filter(Boolean)))];
+        if (!storeCategories.includes(storeCategory)) storeCategory = "Semua";
+
         let filtered = [...sellerProducts];
+        if (storeCategory !== "Semua") {
+            filtered = filtered.filter(p => p.category === storeCategory);
+        }
         if (storeSearch.trim()) {
             const q = storeSearch.trim().toLowerCase();
             filtered = filtered.filter(p =>
@@ -113,41 +120,45 @@
         const ownedIds = window.EbookHubAuth?.getOwnedProductIds ? window.EbookHubAuth.getOwnedProductIds() : new Set();
 
         root.innerHTML = `
-            <section class="seller-profile-card">
-                <div class="seller-profile-top">
-                    <div class="seller-identity">
-                        ${window.EbookHubAuth?.renderSellerAvatarHtml
-                            ? window.EbookHubAuth.renderSellerAvatarHtml(publicProfile?.avatar_url, storeName)
-                            : `<div class="seller-avatar-lg" aria-hidden="true">${esc(storeName.charAt(0).toUpperCase())}</div>`}
-                        <div class="seller-identity-text">
-                            <div class="seller-title-row">
-                                <h1>${esc(storeName)}</h1>
-                                ${isVerified ? `<span class="badge-status badge-verified">${verSvg} Penjual Terverifikasi</span>` : ""}
-                            </div>
-                            <div class="seller-meta-chips" style="margin-top:4px;">
-                                <span>Kategori: <strong>${esc(category)}</strong></span>
-                                ${joinedDate ? `<span>Bergabung ${esc(joinedDate)}</span>` : ""}
-                                ${portfolio ? `<a href="${esc(safeUrl(portfolio))}" target="_blank" rel="noopener noreferrer" class="seller-portfolio-link">Portofolio &#8599;</a>` : ""}
+            <section class="seller-profile-card has-banner">
+                <div class="store-banner-strip" aria-hidden="true"></div>
+                <div class="seller-profile-inner">
+                    <div class="seller-profile-top">
+                        <div class="seller-identity">
+                            ${window.EbookHubAuth?.renderSellerAvatarHtml
+                                ? window.EbookHubAuth.renderSellerAvatarHtml(publicProfile?.avatar_url, storeName)
+                                : `<div class="seller-avatar-lg" aria-hidden="true">${esc(storeName.charAt(0).toUpperCase())}</div>`}
+                            <div class="seller-identity-text">
+                                <div class="seller-title-row">
+                                    <h1>${esc(storeName)}</h1>
+                                    ${isVerified ? `<span class="badge-status badge-verified">${verSvg} Penjual Terverifikasi</span>` : ""}
+                                </div>
+                                <div class="seller-meta-chips" style="margin-top:6px;">
+                                    <span>Kategori: <strong>${esc(category)}</strong></span>
+                                    ${joinedDate ? `<span>Bergabung ${esc(joinedDate)}</span>` : ""}
+                                    ${portfolio ? `<a href="${esc(safeUrl(portfolio))}" target="_blank" rel="noopener noreferrer" class="seller-portfolio-link">Portofolio &#8599;</a>` : ""}
+                                </div>
                             </div>
                         </div>
+                        <div class="seller-profile-actions">
+                            <button type="button" class="btn btn-primary btn-sm" id="storeShareBtn">Bagikan Toko</button>
+                            <a href="index.html#katalog" class="btn btn-secondary btn-sm">&larr; Semua Katalog</a>
+                        </div>
                     </div>
-                    <div class="seller-profile-actions">
-                        <a href="index.html#katalog" class="btn btn-secondary btn-sm">&larr; Semua Katalog</a>
-                    </div>
-                </div>
 
-                <div class="seller-kpi-grid seller-kpi-grid-3">
-                    <div class="seller-kpi-card">
-                        <span>Produk Aktif</span>
-                        <strong>${sellerProducts.length}</strong>
-                    </div>
-                    <div class="seller-kpi-card">
-                        <span>Total Terjual</span>
-                        <strong>${totalSales.toLocaleString("id-ID")}</strong>
-                    </div>
-                    <div class="seller-kpi-card">
-                        <span>Rata-rata Rating</span>
-                        <strong>&#9733; ${avgRating}</strong>
+                    <div class="seller-kpi-grid seller-kpi-grid-3">
+                        <div class="seller-kpi-card">
+                            <span>Produk Aktif</span>
+                            <strong>${sellerProducts.length}</strong>
+                        </div>
+                        <div class="seller-kpi-card">
+                            <span>Total Terjual</span>
+                            <strong>${totalSales.toLocaleString("id-ID")}</strong>
+                        </div>
+                        <div class="seller-kpi-card">
+                            <span>Rata-rata Rating</span>
+                            <strong>&#9733; ${avgRating}</strong>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -156,7 +167,10 @@
                 <div class="seller-products-header">
                     <div>
                         <span class="section-kicker">Etalase Kreator</span>
-                        <h2>Produk dari ${esc(storeName)}</h2>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <h2>Produk dari ${esc(storeName)}</h2>
+                            <span class="seller-count-pill">${filtered.length} produk</span>
+                        </div>
                     </div>
                     <div class="seller-products-toolbar">
                         <div class="catalog-search-inline">
@@ -171,6 +185,14 @@
                         </select>
                     </div>
                 </div>
+
+                ${storeCategories.length > 2 ? `
+                    <div class="store-cat-pills" role="tablist" aria-label="Filter kategori toko">
+                        ${storeCategories.map(cat => `
+                            <button type="button" class="store-cat-pill ${storeCategory === cat ? "active" : ""}" data-store-cat="${esc(cat)}">${esc(cat)}</button>
+                        `).join("")}
+                    </div>
+                ` : ""}
 
                 ${!filtered.length
                     ? `<div class="seller-empty-products"><p>Tidak ada produk yang cocok.</p></div>`
@@ -225,9 +247,41 @@
         const sortEl = root.querySelector("#storeSortSelect");
         if (sortEl) sortEl.value = storeSort;
 
+        root.querySelector("#storeShareBtn")?.addEventListener("click", async () => {
+            const shareUrl = window.location.href;
+            const shareTitle = `${storeName} — Toko Kreator | EbookHub`;
+            if (navigator.share) {
+                try {
+                    await navigator.share({ title: shareTitle, text: `Lihat produk digital dari ${storeName} di EbookHub:`, url: shareUrl });
+                    return;
+                } catch (err) {
+                    if (err && err.name === "AbortError") return;
+                }
+            }
+            try {
+                await navigator.clipboard.writeText(shareUrl);
+                window.EbookHubAuth?.showToast("Link toko berhasil disalin!", "success");
+            } catch (_) {
+                prompt("Salin link toko:", shareUrl);
+            }
+        });
+
+        root.querySelectorAll("[data-store-cat]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                storeCategory = btn.dataset.storeCat || "Semua";
+                renderStore();
+            });
+        });
+
         root.querySelector("#storeSearchInput")?.addEventListener("input", e => {
+            const pos = e.target.selectionStart;
             storeSearch = e.target.value;
             renderStore();
+            const nextInput = root.querySelector("#storeSearchInput");
+            if (nextInput) {
+                nextInput.focus();
+                if (typeof pos === "number") nextInput.setSelectionRange(pos, pos);
+            }
         });
         sortEl?.addEventListener("change", e => {
             storeSort = e.target.value;

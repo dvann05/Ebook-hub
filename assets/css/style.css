@@ -2437,7 +2437,51 @@ textarea.form-control {
     border-radius: var(--r-lg);
     padding: 18px 20px;
     margin-bottom: 14px;
-    box-shadow: var(--shadow-xs);
+    box-shadow: var(--shadow-sm);
+}
+
+.seller-profile-card.has-banner {
+    padding: 0;
+    overflow: hidden;
+}
+
+.store-banner-strip {
+    height: 68px;
+    position: relative;
+    background:
+        radial-gradient(circle at 18% 35%, rgba(255, 255, 255, 0.14) 0%, transparent 48%),
+        radial-gradient(circle at 86% 70%, rgba(217, 119, 6, 0.18) 0%, transparent 52%),
+        linear-gradient(120deg, #134737 0%, #1a5f4a 52%, #24785e 100%);
+    overflow: hidden;
+}
+
+.store-banner-strip::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px);
+    background-size: 16px 16px;
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+.seller-profile-inner {
+    padding: 0 22px 18px;
+}
+
+.seller-profile-card.has-banner .seller-profile-top {
+    padding-top: 12px;
+}
+
+.seller-profile-card.has-banner .seller-avatar-lg {
+    width: 68px;
+    height: 68px;
+    margin-top: -36px;
+    border: 3px solid var(--surface);
+    border-radius: 16px;
+    box-shadow: 0 8px 22px rgba(20, 40, 32, 0.16);
+    position: relative;
+    z-index: 2;
 }
 
 .seller-profile-top {
@@ -2604,8 +2648,8 @@ textarea.form-control {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 6px 12px;
-    font-size: 0.81rem;
+    gap: 6px 8px;
+    font-size: 0.79rem;
     color: var(--ink-2);
 }
 
@@ -2614,6 +2658,10 @@ textarea.form-control {
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--r-full);
+    padding: 3px 10px;
 }
 
 .seller-meta-chips svg {
@@ -2624,10 +2672,13 @@ textarea.form-control {
 .seller-portfolio-link {
     color: var(--brand);
     font-weight: 600;
+    border-color: var(--brand-border);
+    background: var(--brand-soft);
 }
 
 .seller-portfolio-link:hover {
-    text-decoration: underline;
+    text-decoration: none;
+    filter: brightness(0.97);
 }
 
 .seller-profile-actions {
@@ -2648,25 +2699,65 @@ textarea.form-control {
 }
 
 .seller-kpi-card {
-    background: var(--bg);
+    background: linear-gradient(180deg, var(--surface) 0%, var(--bg) 100%);
     border: 1px solid var(--border);
-    border-radius: var(--r-sm);
-    padding: 10px 14px;
+    border-radius: var(--r-md);
+    padding: 11px 14px;
+    transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.seller-kpi-card:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
 }
 
 .seller-kpi-card span {
     display: block;
-    font-size: 0.76rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
     color: var(--muted);
-    margin-bottom: 2px;
+    margin-bottom: 3px;
 }
 
 .seller-kpi-card strong {
-    font-size: clamp(0.98rem, 2.4vw, 1.22rem);
+    font-size: clamp(1rem, 2.4vw, 1.26rem);
     font-weight: 700;
     color: var(--ink);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
     word-break: break-word;
+}
+
+.store-cat-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.store-cat-pill {
+    padding: 5px 12px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ink-2);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--r-full);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.store-cat-pill:hover {
+    border-color: var(--brand-border);
+    color: var(--brand);
+}
+
+.store-cat-pill.active {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
 }
 
 .seller-notice-banner {
@@ -3510,6 +3601,21 @@ textarea.form-control {
     .seller-products-panel {
         padding: 14px;
         border-radius: var(--r-md);
+    }
+    .seller-profile-card.has-banner {
+        padding: 0;
+    }
+    .store-banner-strip {
+        height: 48px;
+    }
+    .seller-profile-inner {
+        padding: 0 14px 14px;
+    }
+    .seller-profile-card.has-banner .seller-avatar-lg {
+        width: 56px;
+        height: 56px;
+        margin-top: -28px;
+        border-radius: 13px;
     }
     .seller-profile-top {
         gap: 10px;
