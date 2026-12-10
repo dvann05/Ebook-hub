@@ -149,7 +149,9 @@
                         ? `<span class="badge-status badge-verified">Sudah Ditransfer</span>`
                         : pr.status === "rejected"
                             ? `<span class="badge-status badge-unverified">Ditolak</span>`
-                            : `<span class="badge-status badge-pending">Menunggu Transfer</span>`;
+                            : pr.status === "cancelled"
+                                ? `<span class="badge-status badge-unverified">Dibatalkan Penjual</span>`
+                                : `<span class="badge-status badge-pending">Menunggu Transfer</span>`;
 
                     return `
                     <div class="account-list-item" style="flex-direction:column;align-items:stretch;gap:8px;">
@@ -161,7 +163,7 @@
                             ${badge}
                         </div>
                         <div style="font-size:0.82rem;color:var(--ink-2);">
-                            Transfer ke: <strong>${esc(pr.bank_name)} ${esc(pr.bank_account)}</strong> a.n. <strong>${esc(pr.bank_holder)}</strong> · Diajukan ${esc(formatDate(pr.created_at))}
+                            Transfer ke: <strong>${esc(pr.bank_name)} ${esc(pr.bank_account)}</strong> a.n. <strong>${esc(pr.bank_holder)}</strong> · Diajukan ${esc(formatDate(pr.created_at))}${pr.processed_at ? ` · Diproses ${esc(formatDate(pr.processed_at))}` : ""}
                             ${pr.admin_note ? `<div style="margin-top:4px;color:var(--muted);">Catatan: ${esc(pr.admin_note)}</div>` : ""}
                         </div>
                         ${pr.status === "pending" ? `

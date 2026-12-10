@@ -736,7 +736,7 @@ create table if not exists public.payout_requests (
     bank_account text not null,
     bank_holder text not null,
     status text not null default 'pending'
-        check (status in ('pending', 'paid', 'rejected')),
+        check (status in ('pending', 'paid', 'rejected', 'cancelled')),
     admin_note text,
     created_at timestamptz not null default now(),
     processed_at timestamptz
@@ -747,6 +747,10 @@ create index if not exists idx_payout_requests_seller_id on public.payout_reques
 alter table public.payout_requests drop constraint if exists payout_requests_amount_check;
 alter table public.payout_requests add constraint payout_requests_amount_check
     check (amount >= 25000);
+
+alter table public.payout_requests drop constraint if exists payout_requests_status_check;
+alter table public.payout_requests add constraint payout_requests_status_check
+    check (status in ('pending', 'paid', 'rejected', 'cancelled'));
 
 alter table public.payout_requests enable row level security;
 
@@ -887,6 +891,89 @@ $$;
 
 revoke all on function public.request_seller_payout(integer) from public;
 grant execute on function public.request_seller_payout(integer) to authenticated;
+
+-- RPC Batalkan Penarikan Dana yang Masih Pending oleh Penjual
+create or replace function public.cancel_seller_payout(p_payout_id uuid)
+returns public.payout_requests
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_uid uuid := auth.uid();
+    v_req public.payout_requests%rowtype;
+begin
+    if v_uid is null then
+        raise exception 'Unauthorized';
+    end if;
+
+    update public.payout_requests
+       set status = 'cancelled',
+           admin_note = coalesce(nullif(trim(admin_note), ''), 'Dibatalkan oleh penjual'),
+           processed_at = now()
+     where id = p_payout_id
+       and seller_id = v_uid
+       and status = 'pending'
+    returning * into v_req;
+
+    if not found then
+        raise exception 'Permintaan penarikan tidak ditemukan atau sudah diproses admin.';
+    end if;
+
+    return v_req;
+end;
+$$;
+
+revoke all on function public.cancel_seller_payout(uuid) from public;
+grant execute on function public.cancel_seller_payout(uuid) to authenticated;
+
+-- RPC Riwayat Penjualan Lunas / Mutasi Saldo Penjual
+create or replace function public.get_seller_sales_history(p_limit integer default 15)
+returns jsonb
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+declare
+    v_uid uuid := auth.uid();
+    v_limit integer := greatest(1, least(coalesce(p_limit, 15), 50));
+    v_result jsonb;
+begin
+    if v_uid is null then
+        raise exception 'Unauthorized';
+    end if;
+
+    select coalesce(jsonb_agg(row_to_json(t)), '[]'::jsonb)
+    into v_result
+    from (
+        select
+            o.id as order_id,
+            coalesce(o.paid_at, o.created_at) as paid_at,
+            coalesce(elem->>'title', p.title, 'Produk Digital') as product_title,
+            greatest(0, coalesce((elem->>'price')::bigint, 0)) as gross_amount,
+            round((greatest(0, coalesce((elem->>'price')::bigint, 0))::numeric * 5) / 100)::bigint as platform_fee,
+            greatest(
+                0,
+                greatest(0, coalesce((elem->>'price')::bigint, 0)) -
+                round((greatest(0, coalesce((elem->>'price')::bigint, 0))::numeric * 5) / 100)::bigint
+            ) as net_amount,
+            coalesce(nullif(trim(o.user_name), ''), 'Pembeli') as buyer_name
+        from public.orders o
+        cross join lateral jsonb_array_elements(o.items) elem
+        left join public.products p on p.id::text = elem->>'id'
+        where o.status = 'paid'
+          and coalesce(nullif(elem->>'seller_id', ''), p.seller_id::text) = v_uid::text
+        order by coalesce(o.paid_at, o.created_at) desc
+        limit v_limit
+    ) t;
+
+    return v_result;
+end;
+$$;
+
+revoke all on function public.get_seller_sales_history(integer) from public;
+grant execute on function public.get_seller_sales_history(integer) to authenticated;
 
 -- ============================================================================
 -- 9. RPC Profil Toko Publik Penjual (Hanya kolom aman, tanpa rekening/email/WA)

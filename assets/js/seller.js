@@ -8,6 +8,7 @@
 
     let sellPhotoList = [];
     let payoutLoadSeq = 0;
+    let payoutHistoryTab = "payouts"; // 'payouts' | 'sales'
     let viewState = {
         search: "",
         category: "Semua",
@@ -812,7 +813,19 @@
 
     const MIN_PAYOUT_AMOUNT = 25000;
 
-    function showPayoutNoticeModal({ title, message, liveBalance, requestedAmount = null, showProgress = false, primaryLabel = "Mengerti", onPrimary = null, secondaryLabel = "", onSecondary = null }) {
+    function showPayoutNoticeModal({
+        title,
+        message,
+        variant = "warn",
+        liveBalance = 0,
+        requestedAmount = null,
+        showProgress = false,
+        customRows = null,
+        primaryLabel = "Mengerti",
+        onPrimary = null,
+        secondaryLabel = "",
+        onSecondary = null
+    }) {
         const modal = document.getElementById("payoutNoticeModal");
         const body = document.getElementById("payoutNoticeBody");
         if (!modal || !body) {
@@ -824,20 +837,25 @@
         const shortfall = Math.max(0, MIN_PAYOUT_AMOUNT - safeBalance);
         const progressPct = Math.min(100, Math.round((safeBalance / MIN_PAYOUT_AMOUNT) * 100));
 
-        body.innerHTML = `
-            <div class="payout-notice-head">
-                <div class="payout-notice-icon" aria-hidden="true">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-                        <line x1="2" y1="10" x2="22" y2="10"></line>
-                        <circle cx="17" cy="15" r="1.5"></circle>
-                    </svg>
-                </div>
-                <h3 id="payoutNoticeTitle">${esc(title)}</h3>
-                <p>${esc(message)}</p>
-            </div>
+        const iconSvg = variant === "confirm"
+            ? `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+               </svg>`
+            : `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                    <line x1="2" y1="10" x2="22" y2="10"></line>
+                    <circle cx="17" cy="15" r="1.5"></circle>
+               </svg>`;
 
-            <div class="payout-notice-card">
+        const cardRowsHtml = Array.isArray(customRows) && customRows.length
+            ? customRows.map(row => `
+                <div class="payout-notice-row ${row.tone ? `is-${row.tone}` : ""}">
+                    <span>${esc(row.label)}</span>
+                    <strong>${esc(row.value)}</strong>
+                </div>
+            `).join("")
+            : `
                 <div class="payout-notice-row">
                     <span>Minimal Penarikan</span>
                     <strong>${fmt(MIN_PAYOUT_AMOUNT)}</strong>
@@ -867,6 +885,19 @@
                         </div>
                     </div>
                 ` : ""}
+            `;
+
+        body.innerHTML = `
+            <div class="payout-notice-head">
+                <div class="payout-notice-icon ${variant === "confirm" ? "is-confirm" : ""}" aria-hidden="true">
+                    ${iconSvg}
+                </div>
+                <h3 id="payoutNoticeTitle">${esc(title)}</h3>
+                <p>${esc(message)}</p>
+            </div>
+
+            <div class="payout-notice-card">
+                ${cardRowsHtml}
             </div>
 
             <div class="payout-notice-actions">
@@ -896,14 +927,15 @@
         const latestVer = window.EbookHubAuth?.getSellerVerification?.() || ver || {};
 
         try {
-            const [balRes, reqRes] = await Promise.all([
+            const [balRes, reqRes, salesRes] = await Promise.all([
                 window.sb.rpc("get_seller_balance"),
                 window.sb
                     .from("payout_requests")
                     .select("*")
                     .eq("seller_id", user.id)
                     .order("created_at", { ascending: false })
-                    .limit(10)
+                    .limit(15),
+                window.sb.rpc("get_seller_sales_history", { p_limit: 15 })
             ]);
 
             if (seq !== payoutLoadSeq) return;
@@ -929,6 +961,8 @@
 
             const bal = balRes.data || {};
             const payouts = reqRes.error ? [] : (reqRes.data || []);
+            const salesHistory = (!salesRes.error && Array.isArray(salesRes.data)) ? salesRes.data : [];
+            const salesHistoryUnavailable = Boolean(salesRes.error);
             const grossSales = Number(bal.gross_sales || 0);
             const netEarnings = Number(bal.net_earnings || 0);
             const pendingPayout = Number(bal.pending_payout || 0);
@@ -940,7 +974,71 @@
                 String(latestVer.bankAccount || "").trim() &&
                 String(latestVer.bankHolder || "").trim()
             );
-            const canWithdraw = available >= 25000 && hasBank;
+            const canWithdraw = available >= MIN_PAYOUT_AMOUNT && hasBank;
+
+            const renderPayoutsList = () => {
+                if (reqRes.error) {
+                    return `<p style="font-size:0.82rem;color:var(--muted);margin:0;">Riwayat penarikan tidak dapat dimuat saat ini (${esc(reqRes.error.message)}).</p>`;
+                }
+                if (!payouts.length) {
+                    return `<p style="font-size:0.83rem;color:var(--muted);margin:0;">Belum ada riwayat penarikan dana.</p>`;
+                }
+                return `
+                    <div style="display:flex;flex-direction:column;gap:8px;">
+                        ${payouts.map(pr => {
+                            const badge = pr.status === "paid"
+                                ? `<span class="badge-status badge-verified">Sudah Ditransfer</span>`
+                                : pr.status === "rejected"
+                                    ? `<span class="badge-status badge-unverified">Ditolak</span>`
+                                    : pr.status === "cancelled"
+                                        ? `<span class="badge-status badge-unverified">Dibatalkan</span>`
+                                        : `<span class="badge-status badge-pending">Menunggu Proses Admin</span>`;
+                            const processedText = pr.processed_at
+                                ? ` &middot; ${pr.status === "paid" ? "Ditransfer" : pr.status === "cancelled" ? "Dibatalkan" : "Diproses"} ${esc(formatDateId(pr.processed_at))}`
+                                : "";
+                            return `
+                            <div class="account-list-item" style="padding:10px 14px;">
+                                <div>
+                                    <strong style="font-size:0.92rem;">${fmt(pr.amount)}</strong>
+                                    <div style="font-size:0.78rem;color:var(--muted);">
+                                        ${esc(pr.bank_name)} &middot; ${esc(maskAccount(pr.bank_account))} &middot; Diajukan ${esc(formatDateId(pr.created_at))}${processedText}
+                                        ${pr.admin_note ? ` &middot; Catatan: ${esc(pr.admin_note)}` : ""}
+                                    </div>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                    ${badge}
+                                    ${pr.status === "pending" ? `<button type="button" class="btn btn-danger-soft btn-sm" data-cancel-payout="${pr.id}" data-cancel-amount="${pr.amount}">Batalkan</button>` : ""}
+                                </div>
+                            </div>
+                            `;
+                        }).join("")}
+                    </div>
+                `;
+            };
+
+            const renderSalesList = () => {
+                if (salesHistoryUnavailable) {
+                    return `<p style="font-size:0.82rem;color:var(--muted);margin:0;">Mutasi penjualan akan tampil setelah menjalankan patch SQL terbaru di Supabase SQL Editor.</p>`;
+                }
+                if (!salesHistory.length) {
+                    return `<p style="font-size:0.83rem;color:var(--muted);margin:0;">Belum ada transaksi penjualan lunas.</p>`;
+                }
+                return `
+                    <div style="display:flex;flex-direction:column;gap:8px;">
+                        ${salesHistory.map(item => `
+                            <div class="account-list-item" style="padding:10px 14px;">
+                                <div style="min-width:0;">
+                                    <strong style="font-size:0.88rem;display:block;">${esc(item.product_title)}</strong>
+                                    <div style="font-size:0.77rem;color:var(--muted);">
+                                        ${esc(formatDateId(item.paid_at))} &middot; Pembeli: ${esc(item.buyer_name)} &middot; Harga ${fmt(item.gross_amount)} &minus; Fee 5% (${fmt(item.platform_fee)})
+                                    </div>
+                                </div>
+                                <strong style="font-size:0.92rem;color:var(--brand);white-space:nowrap;">+${fmt(item.net_amount)}</strong>
+                            </div>
+                        `).join("")}
+                    </div>
+                `;
+            };
 
             body.innerHTML = `
                 <div class="seller-kpi-grid" style="margin-top:0;margin-bottom:12px;">
@@ -962,7 +1060,7 @@
                     <div class="seller-kpi-card" style="border-color:var(--brand);background:var(--brand-soft);">
                         <span>Saldo Siap Cair</span>
                         <strong style="color:var(--brand);">${fmt(available)}</strong>
-                        <small style="font-size:0.74rem;color:var(--muted);">${available >= 25000 ? "Siap diajukan pencairan" : "Minimal pencairan Rp 25.000"}</small>
+                        <small style="font-size:0.74rem;color:var(--muted);">${available >= MIN_PAYOUT_AMOUNT ? "Siap diajukan pencairan" : "Minimal pencairan Rp 25.000"}</small>
                     </div>
                 </div>
 
@@ -985,37 +1083,67 @@
                 </form>
                 <div class="form-error" id="payoutFormError" style="margin-top:6px;"></div>
 
-                ${reqRes.error ? `
-                    <p style="margin-top:12px;font-size:0.82rem;color:var(--muted);">Riwayat penarikan tidak dapat dimuat saat ini (${esc(reqRes.error.message)}).</p>
-                ` : ""}
-
-                ${payouts.length ? `
-                    <div style="margin-top:16px;">
-                        <strong style="display:block;font-size:0.86rem;margin-bottom:8px;">Riwayat Penarikan Terbaru</strong>
-                        <div style="display:flex;flex-direction:column;gap:8px;">
-                            ${payouts.map(pr => {
-                                const badge = pr.status === "paid"
-                                    ? `<span class="badge-status badge-verified">Sudah Ditransfer</span>`
-                                    : pr.status === "rejected"
-                                        ? `<span class="badge-status badge-unverified">Ditolak</span>`
-                                        : `<span class="badge-status badge-pending">Menunggu Proses Admin</span>`;
-                                return `
-                                <div class="account-list-item" style="padding:10px 14px;">
-                                    <div>
-                                        <strong style="font-size:0.92rem;">${fmt(pr.amount)}</strong>
-                                        <div style="font-size:0.78rem;color:var(--muted);">
-                                            ${esc(pr.bank_name)} &middot; ${esc(maskAccount(pr.bank_account))} &middot; ${esc(formatDateId(pr.created_at))}
-                                            ${pr.admin_note ? ` &middot; Catatan: ${esc(pr.admin_note)}` : ""}
-                                        </div>
-                                    </div>
-                                    ${badge}
-                                </div>
-                                `;
-                            }).join("")}
-                        </div>
+                <div class="payout-history-box">
+                    <div class="payout-history-tabs" role="tablist">
+                        <button type="button" class="payout-tab-btn ${payoutHistoryTab === "payouts" ? "active" : ""}" data-payout-tab="payouts">
+                            Riwayat Penarikan (${payouts.length})
+                        </button>
+                        <button type="button" class="payout-tab-btn ${payoutHistoryTab === "sales" ? "active" : ""}" data-payout-tab="sales">
+                            Mutasi Penjualan (${salesHistory.length})
+                        </button>
                     </div>
-                ` : ""}
+                    <div id="payoutHistoryContent">
+                        ${payoutHistoryTab === "sales" ? renderSalesList() : renderPayoutsList()}
+                    </div>
+                </div>
             `;
+
+            const bindCancelButtons = () => {
+                body.querySelectorAll("[data-cancel-payout]").forEach(btn => {
+                    btn.addEventListener("click", () => {
+                        const payoutId = btn.dataset.cancelPayout;
+                        const cancelAmt = Number(btn.dataset.cancelAmount || 0);
+                        showPayoutNoticeModal({
+                            title: "Batalkan Penarikan Dana?",
+                            message: "Dana yang dibatalkan akan langsung kembali ke Saldo Siap Cair Anda.",
+                            variant: "warn",
+                            customRows: [
+                                { label: "Nominal Penarikan", value: fmt(cancelAmt), tone: "highlight" },
+                                { label: "Status Saat Ini", value: "Menunggu Proses Admin" }
+                            ],
+                            primaryLabel: "Ya, Batalkan",
+                            secondaryLabel: "Kembali",
+                            onPrimary: async () => {
+                                btn.disabled = true;
+                                btn.textContent = "...";
+                                const { error } = await window.sb.rpc("cancel_seller_payout", { p_payout_id: payoutId });
+                                if (error) {
+                                    window.EbookHubAuth?.showToast("Gagal membatalkan penarikan: " + error.message, "error");
+                                    btn.disabled = false;
+                                    btn.textContent = "Batalkan";
+                                    return;
+                                }
+                                window.EbookHubAuth?.showToast("Permintaan penarikan dibatalkan. Saldo dikembalikan.", "info");
+                                loadSellerPayoutSection(user, window.EbookHubAuth?.getSellerVerification?.() || latestVer);
+                            }
+                        });
+                    });
+                });
+            };
+
+            bindCancelButtons();
+
+            body.querySelectorAll("[data-payout-tab]").forEach(tabBtn => {
+                tabBtn.addEventListener("click", () => {
+                    payoutHistoryTab = tabBtn.dataset.payoutTab;
+                    body.querySelectorAll("[data-payout-tab]").forEach(b => b.classList.toggle("active", b.dataset.payoutTab === payoutHistoryTab));
+                    const contentEl = body.querySelector("#payoutHistoryContent");
+                    if (contentEl) {
+                        contentEl.innerHTML = payoutHistoryTab === "sales" ? renderSalesList() : renderPayoutsList();
+                        bindCancelButtons();
+                    }
+                });
+            });
 
             body.querySelector("#payoutEditBankBtn")?.addEventListener("click", () => {
                 openEditStoreModal();
@@ -1125,16 +1253,35 @@
                     return;
                 }
 
-                submitBtn.textContent = "Mengirim...";
-                const { error } = await window.sb.rpc("request_seller_payout", { p_amount: amount });
-                if (error) {
-                    errEl.textContent = error.message;
-                    resetSubmitBtn();
-                    return;
-                }
-
-                window.EbookHubAuth?.showToast("Permintaan penarikan dana berhasil dikirim ke admin!", "success");
-                loadSellerPayoutSection(user, window.EbookHubAuth?.getSellerVerification?.() || latestVer);
+                // Tampilkan pop-up konfirmasi rekening & nominal sebelum mengirim
+                resetSubmitBtn();
+                showPayoutNoticeModal({
+                    title: "Konfirmasi Penarikan Dana",
+                    message: "Periksa kembali nominal dan rekening tujuan Anda sebelum permintaan dikirim ke admin.",
+                    variant: "confirm",
+                    customRows: [
+                        { label: "Nominal Penarikan", value: fmt(amount), tone: "highlight" },
+                        { label: "Bank / E-Wallet", value: latestVer.bankName },
+                        { label: "Nomor Rekening", value: latestVer.bankAccount },
+                        { label: "Atas Nama", value: latestVer.bankHolder },
+                        { label: "Sisa Saldo Setelah Tarik", value: fmt(Math.max(0, liveAvailable - amount)) }
+                    ],
+                    primaryLabel: "Ya, Kirim Penarikan",
+                    secondaryLabel: "Batal",
+                    onPrimary: async () => {
+                        submitBtn.disabled = true;
+                        submitBtn.textContent = "Mengirim...";
+                        const { error } = await window.sb.rpc("request_seller_payout", { p_amount: amount });
+                        if (error) {
+                            errEl.textContent = error.message;
+                            resetSubmitBtn();
+                            return;
+                        }
+                        payoutHistoryTab = "payouts";
+                        window.EbookHubAuth?.showToast("Permintaan penarikan dana berhasil dikirim ke admin!", "success");
+                        loadSellerPayoutSection(user, window.EbookHubAuth?.getSellerVerification?.() || latestVer);
+                    }
+                });
             });
         } catch (err) {
             if (seq !== payoutLoadSeq) return;
