@@ -2391,8 +2391,11 @@ textarea.form-control {
    ========================================================================== */
 
 .seller-page-main {
-    padding: 32px 0 64px;
-    min-height: calc(100vh - var(--nav-h) - 110px);
+    padding: 18px 0 28px;
+}
+
+.seller-page-main + .footer {
+    padding: 18px 0;
 }
 
 .seller-loading-card,
@@ -2400,25 +2403,25 @@ textarea.form-control {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--r-lg);
-    padding: 48px 28px;
+    padding: 28px 20px;
     text-align: center;
     max-width: 640px;
-    margin: 36px auto;
+    margin: 12px auto;
     box-shadow: var(--shadow-xs);
 }
 
 .seller-guest-card h1 {
     font-family: var(--font-serif);
-    font-size: clamp(1.6rem, 3vw, 2.1rem);
+    font-size: clamp(1.5rem, 3vw, 1.95rem);
     line-height: 1.2;
-    margin: 10px 0 12px;
+    margin: 8px 0 10px;
 }
 
 .seller-guest-card p {
     color: var(--muted);
-    font-size: 0.94rem;
+    font-size: 0.92rem;
     max-width: 500px;
-    margin: 0 auto 24px;
+    margin: 0 auto 18px;
 }
 
 .seller-guest-actions {
@@ -2432,8 +2435,8 @@ textarea.form-control {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--r-lg);
-    padding: 28px;
-    margin-bottom: 20px;
+    padding: 18px 20px;
+    margin-bottom: 14px;
     box-shadow: var(--shadow-xs);
 }
 
@@ -2441,30 +2444,30 @@ textarea.form-control {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 20px;
+    gap: 14px;
     flex-wrap: wrap;
-    padding-bottom: 22px;
+    padding-bottom: 14px;
     border-bottom: 1px solid var(--border);
-    margin-bottom: 20px;
+    margin-bottom: 14px;
 }
 
 .seller-identity {
     display: flex;
     align-items: flex-start;
-    gap: 18px;
+    gap: 14px;
     flex: 1 1 260px;
     min-width: 0;
     max-width: 100%;
 }
 
 .seller-avatar-lg {
-    width: 68px;
-    height: 68px;
+    width: 56px;
+    height: 56px;
     border-radius: var(--r-md);
     background: var(--brand);
     color: #fff;
     font-family: var(--font-serif);
-    font-size: 1.85rem;
+    font-size: 1.55rem;
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -2481,14 +2484,14 @@ textarea.form-control {
 .seller-title-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
-    margin-bottom: 4px;
+    margin-bottom: 3px;
 }
 
 .seller-title-row h1 {
     font-family: var(--font-serif);
-    font-size: clamp(1.35rem, 2.6vw, 1.9rem);
+    font-size: clamp(1.3rem, 2.5vw, 1.75rem);
     line-height: 1.18;
     letter-spacing: -0.02em;
     overflow-wrap: anywhere;
@@ -2496,9 +2499,9 @@ textarea.form-control {
 }
 
 .seller-owner-sub {
-    font-size: 0.88rem;
+    font-size: 0.86rem;
     color: var(--muted);
-    margin-bottom: 10px;
+    margin-bottom: 6px;
     overflow-wrap: anywhere;
     word-break: break-word;
 }
@@ -2511,8 +2514,8 @@ textarea.form-control {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px 16px;
-    font-size: 0.82rem;
+    gap: 6px 12px;
+    font-size: 0.81rem;
     color: var(--ink-2);
 }
 
@@ -2547,25 +2550,29 @@ textarea.form-control {
 .seller-kpi-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
+    gap: 10px;
+}
+
+.seller-kpi-grid.seller-kpi-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .seller-kpi-card {
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: var(--r-sm);
-    padding: 14px 16px;
+    padding: 10px 14px;
 }
 
 .seller-kpi-card span {
     display: block;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     color: var(--muted);
-    margin-bottom: 4px;
+    margin-bottom: 2px;
 }
 
 .seller-kpi-card strong {
-    font-size: clamp(1rem, 2.6vw, 1.3rem);
+    font-size: clamp(0.98rem, 2.4vw, 1.22rem);
     font-weight: 700;
     color: var(--ink);
     letter-spacing: -0.01em;
@@ -2576,13 +2583,13 @@ textarea.form-control {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: 14px;
     flex-wrap: wrap;
-    padding: 16px 20px;
+    padding: 12px 16px;
     border-radius: var(--r-md);
     border: 1px solid var(--border-strong);
     background: var(--bg-subtle);
-    margin-bottom: 20px;
+    margin-bottom: 14px;
 }
 
 .seller-notice-banner.is-pending {
@@ -2606,7 +2613,7 @@ textarea.form-control {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--r-lg);
-    padding: 24px 28px 28px;
+    padding: 16px 20px 18px;
     box-shadow: var(--shadow-xs);
 }
 
@@ -2614,11 +2621,11 @@ textarea.form-control {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 16px;
+    gap: 12px;
     flex-wrap: wrap;
-    padding-bottom: 18px;
+    padding-bottom: 12px;
     border-bottom: 1px solid var(--border);
-    margin-bottom: 18px;
+    margin-bottom: 14px;
 }
 
 .seller-products-header h2 {
@@ -2994,7 +3001,7 @@ textarea.form-control {
 /* Empty State */
 .seller-empty-products {
     text-align: center;
-    padding: 48px 20px;
+    padding: 28px 16px;
     border: 1px dashed var(--border-strong);
     border-radius: var(--r-md);
     background: var(--bg);
@@ -3282,6 +3289,9 @@ textarea.form-control {
     .seller-kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .seller-kpi-grid.seller-kpi-grid-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
     .seller-products-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -3397,23 +3407,33 @@ textarea.form-control {
         grid-template-columns: 1fr;
     }
     .seller-page-main {
-        padding: 20px 0 48px;
+        padding: 12px 0 22px;
     }
     .seller-panel {
-        padding: 20px;
+        padding: 16px;
     }
     .seller-profile-card,
     .seller-products-panel {
-        padding: 16px;
+        padding: 14px;
         border-radius: var(--r-md);
+    }
+    .seller-profile-top {
+        gap: 10px;
+        padding-bottom: 12px;
+        margin-bottom: 12px;
+    }
+    .seller-products-header {
+        gap: 10px;
+        padding-bottom: 10px;
+        margin-bottom: 12px;
     }
     .seller-identity {
         gap: 12px;
     }
     .seller-avatar-lg {
-        width: 52px;
-        height: 52px;
-        font-size: 1.4rem;
+        width: 48px;
+        height: 48px;
+        font-size: 1.3rem;
     }
     .seller-profile-actions {
         display: grid;
@@ -3503,10 +3523,10 @@ textarea.form-control {
         gap: 8px;
     }
     .seller-kpi-card {
-        padding: 12px;
+        padding: 9px 10px;
     }
     .seller-profile-actions {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr 1fr;
     }
     .seller-products-toolbar {
         grid-template-columns: 1fr;
@@ -3611,10 +3631,10 @@ textarea.form-control {
 
 .payout-request-bar {
     display: flex;
-    gap: 12px;
+    gap: 10px;
     align-items: flex-end;
     flex-wrap: wrap;
-    padding: 14px 16px;
+    padding: 12px 14px;
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: var(--r-md);

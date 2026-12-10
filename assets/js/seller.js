@@ -690,8 +690,8 @@
 
             ${isVerified ? `
                 <!-- Saldo Penjual & Penarikan Dana (Payout) -->
-                <section class="seller-products-panel" id="sellerPayoutPanel" style="margin-bottom:22px;">
-                    <div class="seller-products-header" style="margin-bottom:14px;">
+                <section class="seller-products-panel" id="sellerPayoutPanel" style="margin-bottom:14px;">
+                    <div class="seller-products-header" style="margin-bottom:12px;">
                         <div>
                             <span class="section-kicker">Keuangan Toko</span>
                             <h2>Saldo &amp; Penarikan Dana</h2>
@@ -865,7 +865,7 @@
             const canWithdraw = available >= 50000 && hasBank;
 
             body.innerHTML = `
-                <div class="seller-kpi-grid" style="margin-top:0;margin-bottom:18px;">
+                <div class="seller-kpi-grid" style="margin-top:0;margin-bottom:12px;">
                     <div class="seller-kpi-card">
                         <span>Penjualan Lunas (Gross)</span>
                         <strong>${fmt(grossSales)}</strong>

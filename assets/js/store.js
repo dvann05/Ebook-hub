@@ -122,7 +122,7 @@
                                 <h1>${esc(storeName)}</h1>
                                 ${isVerified ? `<span class="badge-status badge-verified">${verSvg} Penjual Terverifikasi</span>` : ""}
                             </div>
-                            <div class="seller-meta-chips" style="margin-top:8px;">
+                            <div class="seller-meta-chips" style="margin-top:4px;">
                                 <span>Kategori: <strong>${esc(category)}</strong></span>
                                 ${joinedDate ? `<span>Bergabung ${esc(joinedDate)}</span>` : ""}
                                 ${portfolio ? `<a href="${esc(safeUrl(portfolio))}" target="_blank" rel="noopener noreferrer" class="seller-portfolio-link">Portofolio &#8599;</a>` : ""}
@@ -134,7 +134,7 @@
                     </div>
                 </div>
 
-                <div class="seller-kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+                <div class="seller-kpi-grid seller-kpi-grid-3">
                     <div class="seller-kpi-card">
                         <span>Produk Aktif</span>
                         <strong>${sellerProducts.length}</strong>
