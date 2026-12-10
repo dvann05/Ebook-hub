@@ -3366,6 +3366,10 @@ textarea.form-control {
         flex-direction: column;
         align-items: stretch;
     }
+    .seller-identity {
+        flex: 0 0 auto;
+        width: 100%;
+    }
     .seller-profile-actions {
         width: 100%;
     }
