@@ -862,7 +862,7 @@
                 String(latestVer.bankAccount || "").trim() &&
                 String(latestVer.bankHolder || "").trim()
             );
-            const canWithdraw = available >= 50000 && hasBank;
+            const canWithdraw = available >= 25000 && hasBank;
 
             body.innerHTML = `
                 <div class="seller-kpi-grid" style="margin-top:0;margin-bottom:12px;">
@@ -884,17 +884,17 @@
                     <div class="seller-kpi-card" style="border-color:var(--brand);background:var(--brand-soft);">
                         <span>Saldo Siap Cair</span>
                         <strong style="color:var(--brand);">${fmt(available)}</strong>
-                        <small style="font-size:0.74rem;color:var(--muted);">${available >= 50000 ? "Siap diajukan pencairan" : "Minimal pencairan Rp 50.000"}</small>
+                        <small style="font-size:0.74rem;color:var(--muted);">${available >= 25000 ? "Siap diajukan pencairan" : "Minimal pencairan Rp 25.000"}</small>
                     </div>
                 </div>
 
                 <form id="sellerPayoutForm" class="payout-request-bar" novalidate>
                     <div style="flex:1;min-width:220px;">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-                            <label for="payoutAmountInput" style="font-size:0.8rem;font-weight:600;margin:0;">Nominal Penarikan (Min. Rp 50.000)</label>
+                            <label for="payoutAmountInput" style="font-size:0.8rem;font-weight:600;margin:0;">Nominal Penarikan (Min. Rp 25.000)</label>
                             ${canWithdraw ? `<button type="button" id="payoutFillMaxBtn" style="background:none;border:none;padding:0;font-size:0.78rem;font-weight:600;color:var(--brand);cursor:pointer;text-decoration:underline;">Tarik Semua (${fmt(available)})</button>` : ""}
                         </div>
-                        <input type="number" id="payoutAmountInput" class="form-control" min="50000" max="${available}" step="1" inputmode="numeric" placeholder="Contoh: 50000" ${!canWithdraw ? "disabled" : ""}>
+                        <input type="number" id="payoutAmountInput" class="form-control" min="25000" max="${available}" step="1" inputmode="numeric" placeholder="Contoh: 25000" ${!canWithdraw ? "disabled" : ""}>
                         <span class="form-hint">
                             ${hasBank
                                 ? `Rekening tujuan: <strong>${esc(latestVer.bankName)}</strong> &middot; ${esc(maskAccount(latestVer.bankAccount))} (${esc(latestVer.bankHolder)}) &middot; <button type="button" id="payoutEditBankBtn" style="background:none;border:none;padding:0;color:var(--brand);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;">Ubah Rekening</button>`
@@ -966,8 +966,8 @@
 
                 const rawVal = String(amtEl.value || "").trim();
                 const amount = Math.floor(Number(rawVal));
-                if (!rawVal || !Number.isFinite(amount) || amount < 50000) {
-                    errEl.textContent = "Minimal penarikan dana adalah Rp 50.000.";
+                if (!rawVal || !Number.isFinite(amount) || amount < 25000) {
+                    errEl.textContent = "Minimal penarikan dana adalah Rp 25.000.";
                     return;
                 }
                 if (amount > available) {

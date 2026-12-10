@@ -731,7 +731,7 @@ create table if not exists public.payout_requests (
     id uuid primary key default gen_random_uuid(),
     seller_id uuid not null references auth.users(id) on delete cascade,
     seller_name text not null default '',
-    amount integer not null check (amount >= 50000),
+    amount integer not null check (amount >= 25000),
     bank_name text not null,
     bank_account text not null,
     bank_holder text not null,
@@ -743,6 +743,10 @@ create table if not exists public.payout_requests (
 );
 
 create index if not exists idx_payout_requests_seller_id on public.payout_requests(seller_id);
+
+alter table public.payout_requests drop constraint if exists payout_requests_amount_check;
+alter table public.payout_requests add constraint payout_requests_amount_check
+    check (amount >= 25000);
 
 alter table public.payout_requests enable row level security;
 
@@ -835,8 +839,8 @@ begin
         raise exception 'Unauthorized';
     end if;
 
-    if p_amount is null or p_amount < 50000 then
-        raise exception 'Minimal penarikan dana adalah Rp 50.000.';
+    if p_amount is null or p_amount < 25000 then
+        raise exception 'Minimal penarikan dana adalah Rp 25.000.';
     end if;
 
     -- Lock baris profil penjual agar pengecekan saldo & insert payout bersifat atomik (anti double-withdrawal)
