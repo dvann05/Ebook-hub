@@ -1458,26 +1458,62 @@
             });
         });
 
-        // Horizontal Auto-Scroll Promo Banner Carousel (2 detik sekali, loop kembali ke awal)
+        // Horizontal Auto-Scroll Promo Banner Carousel (4 detik sekali, seamless 1 arah tanpa rewind)
         const promoTrack = document.getElementById("promoBannerTrack");
         const promoDots = Array.from(document.querySelectorAll("#promoBannerDots .promo-dot"));
         if (promoTrack && promoDots.length) {
+            const origSlides = Array.from(promoTrack.querySelectorAll(".promo-slide"));
             const totalSlides = promoDots.length;
+
+            // Clone slide pertama di ujung kanan agar transisi dari slide terakhir -> awal tetap 1 arah mulus
+            if (origSlides.length === totalSlides && origSlides[0]) {
+                const cloneFirst = origSlides[0].cloneNode(true);
+                cloneFirst.setAttribute("aria-hidden", "true");
+                promoTrack.appendChild(cloneFirst);
+            }
+
             let currentSlide = 0;
             let promoTimer = null;
             let resumeTimeout = null;
+            let loopResetTimeout = null;
 
             const setActiveDot = idx => {
-                promoDots.forEach((d, i) => d.classList.toggle("active", i === idx));
+                const norm = ((idx % totalSlides) + totalSlides) % totalSlides;
+                promoDots.forEach((d, i) => d.classList.toggle("active", i === norm));
+            };
+
+            const jumpInstant = idx => {
+                const prevBehavior = promoTrack.style.scrollBehavior;
+                promoTrack.style.scrollBehavior = "auto";
+                promoTrack.scrollLeft = idx * promoTrack.clientWidth;
+                promoTrack.style.scrollBehavior = prevBehavior;
             };
 
             const goToSlide = (idx, smooth = true) => {
-                currentSlide = ((idx % totalSlides) + totalSlides) % totalSlides;
+                if (loopResetTimeout) {
+                    clearTimeout(loopResetTimeout);
+                    loopResetTimeout = null;
+                }
+                currentSlide = idx;
+                if (!smooth) {
+                    jumpInstant(currentSlide % totalSlides);
+                    currentSlide = currentSlide % totalSlides;
+                    setActiveDot(currentSlide);
+                    return;
+                }
                 promoTrack.scrollTo({
                     left: currentSlide * promoTrack.clientWidth,
-                    behavior: smooth ? "smooth" : "auto"
+                    behavior: "smooth"
                 });
                 setActiveDot(currentSlide);
+
+                // Jika sampai di slide clone (index === totalSlides), reset diam-diam ke slide 0
+                if (currentSlide >= totalSlides) {
+                    loopResetTimeout = setTimeout(() => {
+                        currentSlide = 0;
+                        jumpInstant(0);
+                    }, 550);
+                }
             };
 
             const stopAuto = () => {
@@ -1490,8 +1526,8 @@
             const startAuto = () => {
                 stopAuto();
                 promoTimer = setInterval(() => {
-                    goToSlide((currentSlide + 1) % totalSlides, true);
-                }, 2000);
+                    goToSlide(currentSlide + 1, true);
+                }, 4000);
             };
 
             promoDots.forEach(dot => {
@@ -1508,11 +1544,15 @@
                 scrollSyncTimer = setTimeout(() => {
                     const w = promoTrack.clientWidth || 1;
                     const idx = Math.round(promoTrack.scrollLeft / w);
-                    if (idx >= 0 && idx < totalSlides) {
+                    if (idx >= totalSlides) {
+                        currentSlide = 0;
+                        jumpInstant(0);
+                        setActiveDot(0);
+                    } else if (idx >= 0) {
                         currentSlide = idx;
                         setActiveDot(idx);
                     }
-                }, 80);
+                }, 120);
             }, { passive: true });
 
             promoTrack.addEventListener("mouseenter", stopAuto);
@@ -1523,10 +1563,10 @@
             }, { passive: true });
             promoTrack.addEventListener("touchend", () => {
                 if (resumeTimeout) clearTimeout(resumeTimeout);
-                resumeTimeout = setTimeout(startAuto, 2500);
+                resumeTimeout = setTimeout(startAuto, 4000);
             }, { passive: true });
 
-            // Klik banner kategori langsung memfilter katalog
+            // Klik banner kategori langsung memfilter katalog (termasuk slide clone)
             promoTrack.querySelectorAll("[data-banner-cat]").forEach(link => {
                 link.addEventListener("click", () => {
                     const cat = link.dataset.bannerCat;
@@ -1534,7 +1574,7 @@
                 });
             });
 
-            window.addEventListener("resize", () => goToSlide(currentSlide, false));
+            window.addEventListener("resize", () => goToSlide(currentSlide % totalSlides, false));
             startAuto();
         }
     });
