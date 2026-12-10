@@ -3,6 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        (function () {
+            var p = window.location.pathname.replace(/^\/+|\/+$/g, "");
+            var segs = p.split("/").filter(Boolean);
+            var reserved = { assets: 1, downloads: 1, ebook: 1, scripts: 1, supabase: 1 };
+            if (segs.length === 2 && !reserved[segs[0].toLowerCase()] && /^[a-z0-9-]+$/i.test(segs[0]) && /^[a-z0-9-]+$/i.test(segs[1])) {
+                var cleanPath = "/" + segs[0].toLowerCase() + "/" + segs[1].toLowerCase();
+                try { sessionStorage.setItem("eh_seo_product_path", cleanPath); } catch (_) {}
+                window.location.replace("/?p=" + encodeURIComponent(segs[0].toLowerCase() + "/" + segs[1].toLowerCase()));
+            }
+        })();
+    </script>
     <title>Halaman Tidak Ditemukan | EbookHub</title>
     <link rel="icon" href="favicon.ico">
     <link rel="stylesheet" href="assets/css/style.css?v=3">

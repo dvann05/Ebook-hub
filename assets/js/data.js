@@ -488,6 +488,133 @@ window.calculateMidtransFee = calculateMidtransFee;
 window.validateCouponInSupabase = validateCouponInSupabase;
 window.fetchPublicSellerProfile = fetchPublicSellerProfile;
 
+/* --------------------------------------------------------------------------
+   SEO Clean Product Share URLs (tanpa .html: /nama-toko/nama-produk-singkat)
+   -------------------------------------------------------------------------- */
+function slugifySeo(text, maxLen = 36) {
+    let s = String(text || "")
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/&/g, " dan ")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .replace(/-{2,}/g, "-");
+
+    if (!s) return "";
+    if (s.length <= maxLen) return s;
+
+    const cut = s.slice(0, maxLen);
+    const lastDash = cut.lastIndexOf("-");
+    if (lastDash >= Math.floor(maxLen * 0.5)) {
+        return cut.slice(0, lastDash).replace(/-+$/g, "");
+    }
+    return cut.replace(/-+$/g, "");
+}
+
+function getProductSeoPath(product, allProducts = PRODUCTS_CACHE) {
+    if (!product) return "/";
+    const storeSlug = slugifySeo(product.seller || "toko", 24) || "toko";
+    let prodSlug = slugifySeo(product.title || product.slug || "produk", 36) || "produk";
+
+    if (Array.isArray(allProducts) && allProducts.length > 1) {
+        const hasCollision = allProducts.some(other => {
+            if (!other || String(other.id) === String(product.id)) return false;
+            const oStore = slugifySeo(other.seller || "toko", 24) || "toko";
+            const oProd = slugifySeo(other.title || other.slug || "produk", 36) || "produk";
+            return oStore === storeSlug && oProd === prodSlug;
+        });
+        if (hasCollision) {
+            const suffix = String(product.id || "").replace(/[^a-z0-9]/gi, "").slice(0, 4).toLowerCase();
+            if (suffix) prodSlug = `${prodSlug}-${suffix}`;
+        }
+    }
+
+    return `/${storeSlug}/${prodSlug}`;
+}
+
+function getProductShareUrl(product, allProducts = PRODUCTS_CACHE) {
+    const origin = (typeof window !== "undefined" && window.location && /^https?:\/\//i.test(window.location.origin))
+        ? window.location.origin
+        : "https://ebookhub.my.id";
+    return `${origin}${getProductSeoPath(product, allProducts)}`;
+}
+
+function findProductBySeoPath(rawPath, allProducts = PRODUCTS_CACHE) {
+    if (!rawPath || !Array.isArray(allProducts) || !allProducts.length) return null;
+    const clean = String(rawPath).trim().replace(/^\/+|\/+$/g, "").toLowerCase();
+    if (!clean) return null;
+
+    const normalized = `/${clean}`;
+    const exact = allProducts.find(p => getProductSeoPath(p, allProducts) === normalized);
+    if (exact) return exact;
+
+    const parts = clean.split("/").filter(Boolean);
+    if (parts.length === 2) {
+        const [reqStore, reqProd] = parts;
+        const byStorePrefix = allProducts.find(p => {
+            const s = slugifySeo(p.seller || "toko", 24) || "toko";
+            if (s !== reqStore) return false;
+            const fullTitleSlug = slugifySeo(p.title || "", 120);
+            const rawSlug = String(p.slug || "").toLowerCase();
+            return fullTitleSlug === reqProd || fullTitleSlug.startsWith(reqProd) || rawSlug === reqProd || rawSlug.startsWith(reqProd);
+        });
+        if (byStorePrefix) return byStorePrefix;
+    }
+
+    const lastSeg = parts[parts.length - 1];
+    return allProducts.find(p =>
+        String(p.slug || "").toLowerCase() === lastSeg ||
+        String(p.id || "").toLowerCase() === lastSeg
+    ) || null;
+}
+
+async function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(text);
+        return true;
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+}
+
+async function shareProductLink(product) {
+    if (!product) return;
+    const url = getProductShareUrl(product);
+    const title = `${product.title} — ${product.seller || "EbookHub"}`;
+    const text = `Lihat "${product.title}" dari ${product.seller || "EbookHub"} di EbookHub:`;
+
+    if (navigator.share) {
+        try {
+            await navigator.share({ title, text, url });
+            return;
+        } catch (err) {
+            if (err && err.name === "AbortError") return;
+        }
+    }
+
+    try {
+        await copyTextToClipboard(url);
+        window.EbookHubAuth?.showToast("Link SEO produk berhasil disalin!", "success");
+    } catch (_) {
+        prompt("Salin link produk berikut:", url);
+    }
+}
+
+window.slugifySeo = slugifySeo;
+window.getProductSeoPath = getProductSeoPath;
+window.getProductShareUrl = getProductShareUrl;
+window.findProductBySeoPath = findProductBySeoPath;
+window.shareProductLink = shareProductLink;
+
 window.fetchProductsFromSupabase = fetchProductsFromSupabase;
 window.createProductInSupabase = createProductInSupabase;
 window.updateProductInSupabase = updateProductInSupabase;

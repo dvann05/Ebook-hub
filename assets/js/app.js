@@ -595,9 +595,9 @@
                         }
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" id="detailShareBtn">Bagikan Link</button>
                         ${previewHref && previewHref !== "#" ? `<a href="${esc(previewHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Lihat Sample Gratis &#8599;</a>` : ""}
                         ${storeHref ? `<a href="${storeHref}" class="btn btn-ghost btn-sm">Kunjungi Toko Penjual</a>` : ""}
-                        <a href="detail.html?slug=${encodeURIComponent(p.slug || p.id)}" class="btn btn-ghost btn-sm">Halaman Penuh</a>
                     </div>
                 </div>
             </div>
@@ -634,11 +634,27 @@
             modal.classList.remove("open");
             openEditProductModal(p.id);
         });
+        document.getElementById("detailShareBtn")?.addEventListener("click", () => {
+            if (typeof window.shareProductLink === "function") {
+                window.shareProductLink(p);
+            }
+        });
         document.getElementById("detailAccessFileBtn")?.addEventListener("click", () => {
             if (typeof window.openSecureProductFile === "function") {
                 window.openSecureProductFile(p.id, ownedLink || null);
             }
         });
+
+        // Update URL address bar ke clean SEO URL (/nama-toko/nama-produk-singkat) & judul halaman
+        if (typeof window.getProductSeoPath === "function" && window.history && typeof window.history.replaceState === "function") {
+            const seoPath = window.getProductSeoPath(p);
+            if (seoPath && seoPath !== "/" && window.location.pathname !== seoPath) {
+                try {
+                    window.history.replaceState({ productId: p.id }, "", seoPath);
+                } catch (_) {}
+            }
+        }
+        document.title = `${p.title} — ${p.seller || "EbookHub"} | EbookHub`;
 
         modal.classList.add("open");
         loadDetailReviews(p, { user, isOwn, isOwned });
@@ -1209,11 +1225,24 @@
         });
         document.getElementById("checkoutBtn")?.addEventListener("click", processCheckout);
 
-        // Detail Modal Close
+        // Detail Modal Close & restore clean home URL
+        const defaultHomeTitle = document.title;
+        const closeDetailAndRestoreUrl = () => {
+            detailModal?.classList.remove("open");
+            document.title = defaultHomeTitle;
+            if (window.history && typeof window.history.replaceState === "function") {
+                const segs = window.location.pathname.replace(/^\/+|\/+$/g, "").split("/").filter(Boolean);
+                if (segs.length === 2 || new URLSearchParams(window.location.search).has("p")) {
+                    try {
+                        window.history.replaceState(null, "", "/");
+                    } catch (_) {}
+                }
+            }
+        };
         const detailModal = document.getElementById("detailModal");
-        document.getElementById("closeDetailModal")?.addEventListener("click", () => detailModal?.classList.remove("open"));
+        document.getElementById("closeDetailModal")?.addEventListener("click", closeDetailAndRestoreUrl);
         detailModal?.addEventListener("click", e => {
-            if (e.target === detailModal) detailModal.classList.remove("open");
+            if (e.target === detailModal) closeDetailAndRestoreUrl();
         });
 
         // Sell & Verification triggers
@@ -1374,10 +1403,44 @@
             }
         });
 
+        // Deep-link SEO Product Auto-Open (/nama-toko/nama-produk-singkat atau /?p=...)
+        let seoDeepLinkHandled = false;
+        function tryOpenSeoDeepLink() {
+            if (seoDeepLinkHandled || typeof window.findProductBySeoPath !== "function") return;
+            const allProds = typeof getAllProducts === "function" ? getAllProducts() : [];
+            if (!allProds.length) return;
+
+            const qs = new URLSearchParams(window.location.search);
+            let targetPath = qs.get("p") || "";
+            if (!targetPath) {
+                try {
+                    targetPath = sessionStorage.getItem("eh_seo_product_path") || "";
+                } catch (_) {}
+            }
+            if (!targetPath) {
+                const segs = window.location.pathname.replace(/^\/+|\/+$/g, "").split("/").filter(Boolean);
+                if (segs.length === 2) {
+                    targetPath = `/${segs[0]}/${segs[1]}`;
+                }
+            }
+            if (!targetPath) return;
+
+            const matched = window.findProductBySeoPath(targetPath, allProds);
+            if (!matched) return;
+
+            seoDeepLinkHandled = true;
+            try { sessionStorage.removeItem("eh_seo_product_path"); } catch (_) {}
+            openDetailModal(matched.id);
+        }
+
         // Sync catalog on auth, product, or wishlist changes
-        window.addEventListener("ebookhub:productschange", renderCatalog);
+        window.addEventListener("ebookhub:productschange", () => {
+            renderCatalog();
+            tryOpenSeoDeepLink();
+        });
         window.addEventListener("ebookhub:authchange", renderCatalog);
         window.addEventListener("ebookhub:wishlistchange", renderCatalog);
+        tryOpenSeoDeepLink();
 
         // FAQ Accordion
         document.querySelectorAll(".faq-q").forEach(btn => {

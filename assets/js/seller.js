@@ -446,7 +446,7 @@
                                     <span>${fmt(revenue)}</span>
                                 </div>
                                 <div class="seller-grid-actions">
-                                    <button type="button" class="btn btn-secondary btn-sm" data-preview-prod="${p.id}">Detail</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" data-share-prod="${p.id}" title="Salin Link SEO Produk">Bagikan</button>
                                     <button type="button" class="btn btn-primary btn-sm" data-edit-prod="${p.id}">Edit</button>
                                     <button type="button" class="btn btn-danger-soft" data-delete-prod="${p.id}" title="Hapus Produk">Hapus</button>
                                 </div>
@@ -506,7 +506,7 @@
                                 </div>
 
                                 <div class="seller-prod-actions">
-                                    <button type="button" class="btn btn-ghost btn-sm" data-preview-prod="${p.id}" title="Lihat Pratinjau">Lihat</button>
+                                    <button type="button" class="btn btn-ghost btn-sm" data-share-prod="${p.id}" title="Salin Link SEO Produk">Bagikan</button>
                                     <button type="button" class="btn btn-secondary btn-sm" data-edit-prod="${p.id}">Edit</button>
                                     <button type="button" class="btn btn-danger-soft" data-delete-prod="${p.id}">Hapus</button>
                                 </div>
@@ -521,6 +521,14 @@
         // Bind row/card actions
         container.querySelectorAll("[data-preview-prod]").forEach(el => {
             el.addEventListener("click", () => openPreviewModal(el.dataset.previewProd));
+        });
+        container.querySelectorAll("[data-share-prod]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const prod = myProducts.find(p => String(p.id) === String(btn.dataset.shareProd));
+                if (prod && typeof window.shareProductLink === "function") {
+                    window.shareProductLink(prod);
+                }
+            });
         });
         container.querySelectorAll("[data-edit-prod]").forEach(btn => {
             btn.addEventListener("click", () => openEditProductModal(btn.dataset.editProd));

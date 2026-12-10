@@ -177,10 +177,13 @@
                             const disc = typeof getDiscountPercent === "function" ? getDiscountPercent(p.price, p.originalPrice) : 0;
                             const isOwned = ownedIds.has(String(p.id));
                             const isWished = wishIds.has(String(p.id));
+                            const seoHref = typeof window.getProductSeoPath === "function" ? window.getProductSeoPath(p) : "index.html#katalog";
                             return `
                             <article class="product-card">
                                 <div class="product-thumb">
-                                    <img src="${esc(safeUrl(p.image, true))}" alt="${esc(p.title)}" loading="lazy">
+                                    <a href="${esc(seoHref)}" style="display:block;width:100%;height:100%;">
+                                        <img src="${esc(safeUrl(p.image, true))}" alt="${esc(p.title)}" loading="lazy">
+                                    </a>
                                     <div class="product-badges">
                                         <span class="badge-cat">${esc(p.category)}</span>
                                         ${isOwned ? `<span class="badge-community">Dimiliki</span>` : (disc > 0 ? `<span class="badge-discount">-${disc}%</span>` : "")}
@@ -192,7 +195,7 @@
                                     </button>
                                 </div>
                                 <div class="product-body">
-                                    <h3 class="product-title">${esc(p.title)}</h3>
+                                    <h3 class="product-title"><a href="${esc(seoHref)}" style="color:inherit;text-decoration:none;">${esc(p.title)}</a></h3>
                                     <div class="product-meta">
                                         <span class="product-rating"><span>&#9733;</span> ${Number(p.rating || 5).toFixed(1)}</span>
                                         <span>${Number(p.sales || 0).toLocaleString("id-ID")} terjual</span>
@@ -206,10 +209,7 @@
                                             ? `<button type="button" class="btn btn-primary btn-sm" data-store-access="${p.id}">Akses File</button>`
                                             : `<button type="button" class="btn btn-primary btn-sm" data-store-cart="${p.id}">+ Keranjang</button>`
                                         }
-                                        ${p.previewUrl
-                                            ? `<a href="${esc(safeUrl(p.previewUrl))}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Sample</a>`
-                                            : `<a href="index.html#katalog" class="btn btn-secondary btn-sm">Katalog</a>`
-                                        }
+                                        <button type="button" class="btn btn-secondary btn-sm" data-store-share="${p.id}" title="Bagikan Link Produk">Bagikan</button>
                                     </div>
                                 </div>
                             </article>
@@ -241,6 +241,14 @@
             btn.addEventListener("click", () => {
                 const prod = sellerProducts.find(p => String(p.id) === String(btn.dataset.storeCart));
                 addToCartAndGo(prod);
+            });
+        });
+        root.querySelectorAll("[data-store-share]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const prod = sellerProducts.find(p => String(p.id) === String(btn.dataset.storeShare));
+                if (prod && typeof window.shareProductLink === "function") {
+                    window.shareProductLink(prod);
+                }
             });
         });
         root.querySelectorAll("[data-store-access]").forEach(btn => {
