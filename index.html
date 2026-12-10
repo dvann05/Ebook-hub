@@ -37,7 +37,7 @@
     <link rel="icon" href="favicon.ico?v=2" sizes="any">
     <link rel="apple-touch-icon" href="favicon-180x180.png?v=2">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="assets/css/style.css?v=20">
+    <link rel="stylesheet" href="assets/css/style.css?v=22">
 </head>
 <body>
 
@@ -367,46 +367,149 @@
         <section class="faq-section" id="faq">
             <div class="container faq-layout">
                 <div class="faq-intro">
-                    <span class="section-kicker">Bantuan</span>
-                    <h2 class="section-heading">Pertanyaan yang Sering Diajukan</h2>
-                    <p>Masih ada hal yang ingin ditanyakan terkait pembelian atau verifikasi toko? Hubungi tim kami melalui halaman <a href="contact.html" style="color:var(--brand);font-weight:600;text-decoration:underline;">Kontak</a>.</p>
+                    <span class="section-kicker">Pusat Bantuan</span>
+                    <h2 class="section-heading">Pertanyaan Umum</h2>
+                    <p class="faq-intro-desc">Temukan jawaban cepat seputar pembelian produk digital, sistem pembayaran, verifikasi penjual, hingga pencairan dana di EbookHub.</p>
+
+                    <div class="faq-filters" role="tablist" aria-label="Filter kategori pertanyaan">
+                        <button type="button" class="faq-filter-pill active" data-faq-filter="all" aria-selected="true">Semua</button>
+                        <button type="button" class="faq-filter-pill" data-faq-filter="pembelian" aria-selected="false">Pembelian</button>
+                        <button type="button" class="faq-filter-pill" data-faq-filter="penjual" aria-selected="false">Penjual</button>
+                        <button type="button" class="faq-filter-pill" data-faq-filter="keamanan" aria-selected="false">Keamanan</button>
+                    </div>
+
+                    <div class="faq-support-card">
+                        <div class="faq-support-head">
+                            <span class="faq-support-dot" aria-hidden="true"></span>
+                            <span>Layanan Pengguna Aktif</span>
+                        </div>
+                        <h3>Masih ada pertanyaan lain?</h3>
+                        <p>Tim kami siap membantu setiap Senin &ndash; Sabtu pukul 08.00 &ndash; 21.00 WIB.</p>
+                        <div class="faq-support-actions">
+                            <a href="contact.html" class="btn btn-primary btn-sm">Hubungi Kami</a>
+                            <a href="mailto:support.ebookhub@gmail.com" class="faq-support-mail">support.ebookhub@gmail.com</a>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="faq-list">
-                    <div class="faq-item open">
-                        <button type="button" class="faq-q">
-                            <span>Bagaimana cara mengakses file setelah melakukan pembelian?</span>
-                            <span class="faq-icon">+</span>
+                <div class="faq-list" id="faqList">
+                    <div class="faq-item open" data-faq-cat="pembelian">
+                        <button type="button" class="faq-q" aria-expanded="true">
+                            <span class="faq-q-left">
+                                <span class="faq-num">01</span>
+                                <span class="faq-q-text">
+                                    <span class="faq-tag">Pembelian</span>
+                                    <span class="faq-q-title">Bagaimana cara mengakses file setelah melakukan pembelian?</span>
+                                </span>
+                            </span>
+                            <span class="faq-icon" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            </span>
                         </button>
                         <div class="faq-a">
-                            <p>Setelah pembayaran selesai, produk otomatis masuk ke menu <strong>Akun Saya &rarr; Pembelian</strong>. Klik tombol <strong>Akses File</strong> untuk membuka atau mengunduh materi kapan saja.</p>
+                            <div class="faq-a-inner">
+                                <p>Setelah pembayaran terverifikasi lunas, produk otomatis masuk ke menu <strong>Akun Saya &rarr; Pembelian</strong>. Klik tombol <strong>Akses File</strong> untuk membuka atau mengunduh materi kapan saja secara instan 24 jam.</p>
+                            </div>
                         </div>
                     </div>
-                    <div class="faq-item">
-                        <button type="button" class="faq-q">
-                            <span>Mengapa penjual harus melalui proses verifikasi terlebih dahulu?</span>
-                            <span class="faq-icon">+</span>
+
+                    <div class="faq-item" data-faq-cat="pembelian">
+                        <button type="button" class="faq-q" aria-expanded="false">
+                            <span class="faq-q-left">
+                                <span class="faq-num">02</span>
+                                <span class="faq-q-text">
+                                    <span class="faq-tag">Pembelian</span>
+                                    <span class="faq-q-title">Metode pembayaran apa saja yang didukung di EbookHub?</span>
+                                </span>
+                            </span>
+                            <span class="faq-icon" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            </span>
                         </button>
                         <div class="faq-a">
-                            <p>Verifikasi profil toko, nomor WhatsApp aktif, kode OTP, dan rekening pencairan diterapkan untuk melindungi pembeli dari produk bajakan, tautan rusak, serta akun fiktif. Setiap produk dari penjual terverifikasi ditandai dengan ikon centang hijau.</p>
+                            <div class="faq-a-inner">
+                                <p>EbookHub menggunakan payment gateway resmi <strong>Midtrans</strong> yang mendukung <strong>QRIS</strong> (semua e-wallet &amp; m-banking), <strong>GoPay</strong>, <strong>ShopeePay</strong>, serta <strong>Virtual Account Bank</strong> (BCA, Mandiri, BRI, BNI, Permata). Konfirmasi pembayaran berjalan otomatis tanpa perlu kirim bukti transfer manual.</p>
+                            </div>
                         </div>
                     </div>
-                    <div class="faq-item">
-                        <button type="button" class="faq-q">
-                            <span>Apakah satu akun bisa dipakai untuk membeli sekaligus menjual produk?</span>
-                            <span class="faq-icon">+</span>
+
+                    <div class="faq-item" data-faq-cat="penjual">
+                        <button type="button" class="faq-q" aria-expanded="false">
+                            <span class="faq-q-left">
+                                <span class="faq-num">03</span>
+                                <span class="faq-q-text">
+                                    <span class="faq-tag">Penjual</span>
+                                    <span class="faq-q-title">Apakah satu akun bisa dipakai untuk membeli sekaligus berjualan?</span>
+                                </span>
+                            </span>
+                            <span class="faq-icon" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            </span>
                         </button>
                         <div class="faq-a">
-                            <p>Ya. Setelah login, Anda langsung dapat membeli produk apa pun di katalog. Jika ingin mulai berjualan, cukup lengkapi formulir verifikasi penjual di menu <strong>Akun Saya &rarr; Verifikasi Penjual</strong>.</p>
+                            <div class="faq-a-inner">
+                                <p>Ya, satu akun berlaku untuk keduanya. Setelah login, Anda langsung bisa berbelanja produk digital. Jika ingin membuka toko, cukup lengkapi formulir di menu <strong>Akun Saya &rarr; Verifikasi Penjual</strong> dan konfirmasi kode OTP 6 digit ke email Anda.</p>
+                            </div>
                         </div>
                     </div>
-                    <div class="faq-item">
-                        <button type="button" class="faq-q">
-                            <span>Metode pembayaran apa saja yang didukung?</span>
-                            <span class="faq-icon">+</span>
+
+                    <div class="faq-item" data-faq-cat="penjual">
+                        <button type="button" class="faq-q" aria-expanded="false">
+                            <span class="faq-q-left">
+                                <span class="faq-num">04</span>
+                                <span class="faq-q-text">
+                                    <span class="faq-tag">Penjual</span>
+                                    <span class="faq-q-title">Berapa biaya layanan platform dan minimal pencairan dana?</span>
+                                </span>
+                            </span>
+                            <span class="faq-icon" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            </span>
                         </button>
                         <div class="faq-a">
-                            <p>EbookHub menggunakan payment gateway <strong>Midtrans</strong> dengan metode pembayaran: <strong>QRIS</strong> (mendukung semua e-wallet &amp; m-banking), <strong>GoPay</strong>, <strong>ShopeePay</strong>, serta <strong>Transfer Bank Virtual Account</strong> (BCA, Mandiri, BRI, BNI, Permata). Biaya layanan transaksi ditampilkan transparan sebelum Anda membayar.</p>
+                            <div class="faq-a-inner">
+                                <p>Biaya platform sebesar <strong>5%</strong> per transaksi lunas (penjual menerima bersih <strong>95%</strong>). Saldo dapat ditarik ke rekening bank atau e-wallet terdaftar kapan saja mulai dari minimal <strong>Rp 25.000</strong> melalui panel <strong>Keuangan Toko</strong>.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="faq-item" data-faq-cat="keamanan">
+                        <button type="button" class="faq-q" aria-expanded="false">
+                            <span class="faq-q-left">
+                                <span class="faq-num">05</span>
+                                <span class="faq-q-text">
+                                    <span class="faq-tag">Keamanan</span>
+                                    <span class="faq-q-title">Mengapa penjual harus melalui proses verifikasi terlebih dahulu?</span>
+                                </span>
+                            </span>
+                            <span class="faq-icon" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            </span>
+                        </button>
+                        <div class="faq-a">
+                            <div class="faq-a-inner">
+                                <p>Verifikasi profil toko, nomor WhatsApp aktif, kode OTP email, serta rekening pencairan diterapkan untuk melindungi pembeli dari produk bajakan, tautan rusak, dan akun fiktif. Setiap toko terverifikasi ditandai dengan lencana centang hijau.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="faq-item" data-faq-cat="keamanan">
+                        <button type="button" class="faq-q" aria-expanded="false">
+                            <span class="faq-q-left">
+                                <span class="faq-num">06</span>
+                                <span class="faq-q-text">
+                                    <span class="faq-tag">Keamanan</span>
+                                    <span class="faq-q-title">Bagaimana jika tautan file rusak atau tidak sesuai deskripsi?</span>
+                                </span>
+                            </span>
+                            <span class="faq-icon" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            </span>
+                        </button>
+                        <div class="faq-a">
+                            <div class="faq-a-inner">
+                                <p>Laporkan kendala maksimal <strong>3 &times; 24 jam</strong> sejak pembayaran lunas ke <a href="mailto:support.ebookhub@gmail.com">support.ebookhub@gmail.com</a> beserta nomor pesanan. Tim kami akan membantu perbaikan tautan atau memproses pengembalian dana sesuai <a href="refund.html">Kebijakan Refund &amp; Hak Cipta</a>.</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -667,6 +770,6 @@
     <script src="assets/js/supabase-client.js?v=6"></script>
     <script src="assets/js/data.js?v=11"></script>
     <script src="assets/js/auth.js?v=18"></script>
-    <script src="assets/js/app.js?v=15"></script>
+    <script src="assets/js/app.js?v=16"></script>
 </body>
 </html>

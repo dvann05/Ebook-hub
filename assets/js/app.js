@@ -1440,13 +1440,42 @@
         window.addEventListener("ebookhub:wishlistchange", renderCatalog);
         tryOpenSeoDeepLink();
 
-        // FAQ Accordion
+        // FAQ Accordion & Category Filter
+        const faqItems = Array.from(document.querySelectorAll(".faq-item"));
+        const setFaqOpen = (targetItem, shouldOpen) => {
+            faqItems.forEach(item => {
+                const openNow = item === targetItem ? shouldOpen : false;
+                item.classList.toggle("open", openNow);
+                const qBtn = item.querySelector(".faq-q");
+                if (qBtn) qBtn.setAttribute("aria-expanded", openNow ? "true" : "false");
+            });
+        };
+
         document.querySelectorAll(".faq-q").forEach(btn => {
             btn.addEventListener("click", () => {
                 const item = btn.closest(".faq-item");
+                if (!item) return;
                 const isOpen = item.classList.contains("open");
-                document.querySelectorAll(".faq-item").forEach(i => i.classList.remove("open"));
-                if (!isOpen) item.classList.add("open");
+                setFaqOpen(item, !isOpen);
+            });
+        });
+
+        const faqFilterBtns = Array.from(document.querySelectorAll(".faq-filter-pill"));
+        faqFilterBtns.forEach(pill => {
+            pill.addEventListener("click", () => {
+                const filter = pill.dataset.faqFilter || "all";
+                faqFilterBtns.forEach(p => {
+                    const active = p === pill;
+                    p.classList.toggle("active", active);
+                    p.setAttribute("aria-selected", active ? "true" : "false");
+                });
+                let firstVisible = null;
+                faqItems.forEach(item => {
+                    const match = filter === "all" || item.dataset.faqCat === filter;
+                    item.classList.toggle("is-hidden", !match);
+                    if (match && !firstVisible) firstVisible = item;
+                });
+                if (firstVisible) setFaqOpen(firstVisible, true);
             });
         });
 
