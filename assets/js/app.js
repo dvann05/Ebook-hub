@@ -186,7 +186,7 @@
         const isWished = wishlistIds && wishlistIds.has(String(p.id));
         const ownedLink = isOwned ? window.EbookHubAuth?.getOwnedProductLink(p.id) : null;
         const isSellerVerified = p.sellerVerified !== false;
-        const storeHref = p.sellerId ? `store.html?seller=${encodeURIComponent(p.sellerId)}` : "";
+        const storeHref = p.sellerId ? `/store.html?seller=${encodeURIComponent(p.sellerId)}` : "";
 
         const safeUrl = window.EbookHubAuth?.sanitizeUrl || (u => u);
         let actionHtml = "";
@@ -545,7 +545,7 @@
         const safeUrl = window.EbookHubAuth?.sanitizeUrl || (u => u);
         const gallery = (Array.isArray(p.images) && p.images.length ? p.images : [p.image]).map(u => safeUrl(u, true));
         const isWished = window.EbookHubAuth?.getWishlistIds ? window.EbookHubAuth.getWishlistIds().has(String(p.id)) : false;
-        const storeHref = p.sellerId ? `store.html?seller=${encodeURIComponent(p.sellerId)}` : "";
+        const storeHref = p.sellerId ? `/store.html?seller=${encodeURIComponent(p.sellerId)}` : "";
         const previewHref = p.previewUrl ? safeUrl(p.previewUrl, false) : "";
 
         body.innerHTML = `
@@ -617,6 +617,9 @@
 
         document.getElementById("detailBuyBtn")?.addEventListener("click", () => {
             modal.classList.remove("open");
+            if (window.history && typeof window.history.replaceState === "function") {
+                try { window.history.replaceState(null, "", "/"); } catch (_) {}
+            }
             addToCart(p.id, true);
         });
         document.getElementById("detailAddCartBtn")?.addEventListener("click", () => {
@@ -632,6 +635,9 @@
         });
         document.getElementById("detailEditOwnBtn")?.addEventListener("click", () => {
             modal.classList.remove("open");
+            if (window.history && typeof window.history.replaceState === "function") {
+                try { window.history.replaceState(null, "", "/"); } catch (_) {}
+            }
             openEditProductModal(p.id);
         });
         document.getElementById("detailShareBtn")?.addEventListener("click", () => {
@@ -1430,7 +1436,7 @@
 
             seoDeepLinkHandled = true;
             try { sessionStorage.removeItem("eh_seo_product_path"); } catch (_) {}
-            openDetailModal(matched.id);
+            openProductDetail(matched.id);
         }
 
         // Sync catalog on auth, product, or wishlist changes
