@@ -1025,3 +1025,18 @@ $$;
 
 revoke all on function public.get_public_seller_profile(uuid) from public;
 grant execute on function public.get_public_seller_profile(uuid) to anon, authenticated;
+
+-- ============================================================================
+-- 10. Tabel OTP Email Verifikasi Penjual (Hanya diakses Edge Function service_role)
+-- ============================================================================
+create table if not exists public.seller_otps (
+    user_id uuid primary key references auth.users(id) on delete cascade,
+    email text not null,
+    code_hash text not null,
+    attempts integer not null default 0,
+    expires_at timestamptz not null,
+    last_sent_at timestamptz not null default now(),
+    verified_at timestamptz
+);
+
+alter table public.seller_otps enable row level security;

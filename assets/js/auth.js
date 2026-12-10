@@ -1081,13 +1081,80 @@
             if (bankEl && Array.from(bankEl.options).some(o => o.value === ver.bankName)) bankEl.value = ver.bankName;
         }
 
-        body.querySelector("#svSendOtpBtn")?.addEventListener("click", () => {
-            activeOtpCode = String(Math.floor(100000 + Math.random() * 900000));
+        let otpCountdownTimer = null;
+        const startOtpCooldown = (btn, sec = 60) => {
+            if (!btn) return;
+            if (otpCountdownTimer) clearInterval(otpCountdownTimer);
+            let remaining = Math.max(1, Math.floor(sec));
+            btn.disabled = true;
+            btn.textContent = `Kirim Ulang (${remaining}s)`;
+            otpCountdownTimer = setInterval(() => {
+                remaining -= 1;
+                if (remaining <= 0) {
+                    clearInterval(otpCountdownTimer);
+                    otpCountdownTimer = null;
+                    btn.disabled = false;
+                    btn.textContent = "Kirim Ulang OTP";
+                } else {
+                    btn.textContent = `Kirim Ulang (${remaining}s)`;
+                }
+            }, 1000);
+        };
+
+        const parseInvokeError = async (error, fallbackMsg) => {
+            let msg = error?.message || fallbackMsg;
+            try {
+                if (error?.context && typeof error.context.json === "function") {
+                    const errBody = await error.context.json();
+                    if (errBody?.error) return { message: errBody.error, retryAfter: errBody.retry_after || 0 };
+                }
+            } catch (_) {}
+            return { message: msg, retryAfter: 0 };
+        };
+
+        body.querySelector("#svSendOtpBtn")?.addEventListener("click", async e => {
+            const btn = e.currentTarget;
             const notice = body.querySelector("#svOtpNotice");
-            if (notice) {
-                notice.textContent = `Kode OTP verifikasi Anda: ${activeOtpCode} (berlaku untuk sesi ini)`;
+            const errEl = body.querySelector("#svFormError");
+            if (errEl) errEl.textContent = "";
+            if (!window.sb) {
+                if (errEl) errEl.textContent = "Koneksi Supabase belum siap.";
+                return;
             }
-            showToast(`Kode OTP Anda: ${activeOtpCode}`, "info");
+
+            btn.disabled = true;
+            btn.textContent = "Mengirim...";
+            if (notice) {
+                notice.style.color = "var(--muted)";
+                notice.textContent = `Mengirim kode OTP ke ${user.email}...`;
+            }
+
+            const { data, error } = await window.sb.functions.invoke("seller-otp", {
+                body: { action: "send" }
+            });
+
+            if (error || data?.error) {
+                const parsed = error ? await parseInvokeError(error, "Gagal mengirim kode OTP.") : { message: data.error, retryAfter: data.retry_after || 0 };
+                if (notice) {
+                    notice.style.color = "#c62828";
+                    notice.textContent = parsed.message;
+                }
+                if (parsed.retryAfter > 0) {
+                    startOtpCooldown(btn, parsed.retryAfter);
+                } else {
+                    btn.disabled = false;
+                    btn.textContent = "Kirim Kode OTP";
+                }
+                showToast(parsed.message, "error");
+                return;
+            }
+
+            if (notice) {
+                notice.style.color = "var(--brand)";
+                notice.textContent = `Kode OTP 6 digit telah dikirim ke ${user.email}. Cek kotak masuk atau folder spam (berlaku 10 menit).`;
+            }
+            showToast("Kode OTP berhasil dikirim ke email Anda!", "success");
+            startOtpCooldown(btn, Number(data?.cooldown || 60));
         });
 
         body.querySelector("#sellerVerifyForm")?.addEventListener("submit", async e => {
@@ -1103,7 +1170,7 @@
             const bankName = body.querySelector("#svBankName").value;
             const bankAccount = body.querySelector("#svBankAccount").value.replace(/\D/g, "");
             const bankHolder = body.querySelector("#svBankHolder").value.trim();
-            const otpVal = body.querySelector("#svOtpInput").value.trim();
+            const otpVal = body.querySelector("#svOtpInput").value.replace(/\D/g, "");
             const agreed = body.querySelector("#svAgreeOriginal").checked;
 
             if (storeName.length < 3) {
@@ -1118,12 +1185,8 @@
                 errEl.textContent = "Nomor rekening / e-wallet minimal 8 digit.";
                 return;
             }
-            if (!activeOtpCode) {
-                errEl.textContent = "Klik tombol 'Kirim Kode OTP' terlebih dahulu.";
-                return;
-            }
-            if (otpVal !== activeOtpCode) {
-                errEl.textContent = "Kode OTP tidak sesuai. Periksa kembali kode 6 digit yang dikirim.";
+            if (otpVal.length !== 6) {
+                errEl.textContent = "Masukkan kode OTP 6 digit yang dikirim ke email Anda.";
                 return;
             }
             if (!agreed) {
@@ -1132,34 +1195,36 @@
             }
 
             submitBtn.disabled = true;
-            submitBtn.textContent = "Menyimpan ke Supabase...";
+            submitBtn.textContent = "Memverifikasi OTP...";
 
-            const { error } = await window.sb
-                .from("profiles")
-                .upsert({
-                    id: user.id,
-                    name: user.name,
-                    email: user.email,
-                    seller_status: "pending",
+            const { data, error } = await window.sb.functions.invoke("seller-otp", {
+                body: {
+                    action: "verify",
+                    code: otpVal,
                     store_name: storeName,
                     whatsapp,
                     store_category: category,
                     portfolio,
                     bank_name: bankName,
                     bank_account: bankAccount,
-                    bank_holder: bankHolder,
-                    verification_submitted_at: new Date().toISOString()
-                });
+                    bank_holder: bankHolder
+                }
+            });
 
-            if (error) {
-                errEl.textContent = "Gagal menyimpan verifikasi: " + error.message;
+            if (error || data?.error) {
+                const parsed = error ? await parseInvokeError(error, "Gagal memverifikasi OTP.") : { message: data.error };
+                errEl.textContent = parsed.message;
                 submitBtn.disabled = false;
                 submitBtn.textContent = "Kirim Pengajuan Verifikasi Penjual";
                 return;
             }
 
+            if (otpCountdownTimer) {
+                clearInterval(otpCountdownTimer);
+                otpCountdownTimer = null;
+            }
             await refreshProfile();
-            showToast("Pengajuan verifikasi penjual berhasil dikirim!", "success");
+            showToast("OTP valid! Pengajuan verifikasi penjual berhasil dikirim.", "success");
             renderSellerVerificationModal();
         });
     }
