@@ -34,6 +34,7 @@ create table if not exists public.profiles (
     whatsapp text,
     store_category text,
     portfolio text,
+    avatar_url text,
     bank_name text,
     bank_account text,
     bank_holder text,
@@ -46,6 +47,11 @@ alter table public.profiles add column if not exists role text not null default 
 alter table public.profiles drop constraint if exists profiles_role_chk;
 alter table public.profiles add constraint profiles_role_chk
     check (role in ('user', 'admin'));
+
+alter table public.profiles add column if not exists avatar_url text;
+alter table public.profiles drop constraint if exists profiles_avatar_url_chk;
+alter table public.profiles add constraint profiles_avatar_url_chk
+    check (avatar_url is null or avatar_url = '' or avatar_url ~* '^(https?://|preset:[a-z0-9-]+$)');
 
 alter table public.profiles drop constraint if exists profiles_portfolio_url_chk;
 alter table public.profiles add constraint profiles_portfolio_url_chk
@@ -994,6 +1000,7 @@ begin
         store_name,
         store_category,
         portfolio,
+        avatar_url,
         seller_status,
         verified_at,
         created_at
@@ -1012,6 +1019,7 @@ begin
         'store_name', coalesce(nullif(trim(v_profile.store_name), ''), v_profile.name),
         'store_category', coalesce(v_profile.store_category, 'Semua Kategori'),
         'portfolio', coalesce(v_profile.portfolio, ''),
+        'avatar_url', coalesce(v_profile.avatar_url, ''),
         'seller_status', v_profile.seller_status,
         'verified_at', v_profile.verified_at,
         'created_at', v_profile.created_at

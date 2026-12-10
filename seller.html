@@ -15,7 +15,7 @@
     <link rel="icon" type="image/svg+xml" href="assets/images/logo/logo.svg">
     <link rel="icon" href="favicon.ico?v=2" sizes="any">
     <link rel="apple-touch-icon" href="favicon-180x180.png?v=2">
-    <link rel="stylesheet" href="assets/css/style.css?v=15">
+    <link rel="stylesheet" href="assets/css/style.css?v=16">
 </head>
 <body>
 
@@ -188,6 +188,23 @@
 
             <form id="editStoreForm">
                 <div class="form-group">
+                    <label>Foto Profil / Avatar Toko</label>
+                    <div class="seller-avatar-picker">
+                        <div class="seller-avatar-picker-top">
+                            <div id="esAvatarPreview"></div>
+                            <div class="seller-avatar-picker-controls">
+                                <input type="file" id="esAvatarFile" class="sr-only" accept="image/jpeg,image/png,image/webp">
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                    <button type="button" class="btn btn-secondary btn-sm" id="esUploadAvatarBtn">Unggah Foto</button>
+                                    <button type="button" class="btn btn-ghost btn-sm" id="esResetAvatarBtn">Inisial Default</button>
+                                </div>
+                                <span class="form-hint" style="margin-top:4px;">JPG, PNG, atau WebP (maks. 5 MB, otomatis crop 1:1) atau pilih avatar bawaan di bawah.</span>
+                            </div>
+                        </div>
+                        <div class="seller-avatar-presets" id="esAvatarPresets" role="radiogroup" aria-label="Pilih Avatar Bawaan Website"></div>
+                    </div>
+                </div>
+                <div class="form-group">
                     <label for="esStoreName">Nama Toko / Nama Kreator *</label>
                     <input type="text" id="esStoreName" class="form-control" placeholder="Contoh: Pustaka Karya Studio" required>
                 </div>
@@ -303,8 +320,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/supabase-client.js?v=6"></script>
-    <script src="assets/js/data.js?v=11"></script>
-    <script src="assets/js/auth.js?v=15"></script>
-    <script src="assets/js/seller.js?v=10"></script>
+    <script src="assets/js/data.js?v=12"></script>
+    <script src="assets/js/auth.js?v=16"></script>
+    <script src="assets/js/seller.js?v=11"></script>
 </body>
 </html>

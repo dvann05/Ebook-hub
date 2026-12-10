@@ -116,7 +116,9 @@
             <section class="seller-profile-card">
                 <div class="seller-profile-top">
                     <div class="seller-identity">
-                        <div class="seller-avatar-lg" aria-hidden="true">${esc(storeName.charAt(0).toUpperCase())}</div>
+                        ${window.EbookHubAuth?.renderSellerAvatarHtml
+                            ? window.EbookHubAuth.renderSellerAvatarHtml(publicProfile?.avatar_url, storeName)
+                            : `<div class="seller-avatar-lg" aria-hidden="true">${esc(storeName.charAt(0).toUpperCase())}</div>`}
                         <div class="seller-identity-text">
                             <div class="seller-title-row">
                                 <h1>${esc(storeName)}</h1>

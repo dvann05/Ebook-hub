@@ -83,6 +83,63 @@
         return "•".repeat(Math.max(4, clean.length - 4)) + clean.slice(-4);
     }
 
+    const SELLER_AVATAR_PRESETS = [
+        {
+            id: "preset:pustaka",
+            label: "Pustaka",
+            bg: "linear-gradient(135deg, #1a5f4a 0%, #2d8a6d 100%)",
+            svg: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>`
+        },
+        {
+            id: "preset:pena",
+            label: "Penulis",
+            bg: "linear-gradient(135deg, #b45309 0%, #d97706 100%)",
+            svg: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><path d="M2 2l7.586 7.586"></path></svg>`
+        },
+        {
+            id: "preset:desain",
+            label: "Desain",
+            bg: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
+            svg: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>`
+        },
+        {
+            id: "preset:kode",
+            label: "Tech & AI",
+            bg: "linear-gradient(135deg, #0f172a 0%, #334155 100%)",
+            svg: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>`
+        },
+        {
+            id: "preset:bisnis",
+            label: "Bisnis",
+            bg: "linear-gradient(135deg, #0369a1 0%, #0ea5e9 100%)",
+            svg: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>`
+        },
+        {
+            id: "preset:kreator",
+            label: "Kreator",
+            bg: "linear-gradient(135deg, #9d174d 0%, #e11d48 100%)",
+            svg: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`
+        }
+    ];
+
+    function renderSellerAvatarHtml(avatarUrl, storeName, extraClass = "") {
+        const val = String(avatarUrl || "").trim();
+        const initial = (String(storeName || "T").trim().charAt(0) || "T").toUpperCase();
+        const cls = `seller-avatar-lg ${extraClass}`.trim();
+
+        if (/^(https?:\/\/|blob:|data:image\/)/i.test(val)) {
+            const safeSrc = val.startsWith("blob:") || val.startsWith("data:image/") ? val : sanitizeUrl(val, false);
+            return `<div class="${cls} has-photo" aria-hidden="true"><img src="${escapeHtml(safeSrc)}" alt="${escapeHtml(storeName || "Avatar Toko")}"></div>`;
+        }
+
+        const preset = SELLER_AVATAR_PRESETS.find(p => p.id === val);
+        if (preset) {
+            return `<div class="${cls} has-preset" style="background:${preset.bg};" aria-hidden="true" title="Avatar ${escapeHtml(preset.label)}">${preset.svg}</div>`;
+        }
+
+        return `<div class="${cls}" aria-hidden="true">${escapeHtml(initial)}</div>`;
+    }
+
     function mapProfileToUser(authUser, profile) {
         const name = profile?.name || authUser.user_metadata?.name || authUser.user_metadata?.full_name || (authUser.email || "").split("@")[0];
         return {
@@ -98,6 +155,7 @@
                 whatsapp: profile?.whatsapp || "",
                 category: profile?.store_category || "",
                 portfolio: profile?.portfolio || "",
+                avatarUrl: profile?.avatar_url || "",
                 bankName: profile?.bank_name || "",
                 bankAccount: profile?.bank_account || "",
                 bankHolder: profile?.bank_holder || "",
@@ -1928,6 +1986,8 @@
         showToast,
         escapeHtml,
         sanitizeUrl,
-        VERIFIED_ICON_SVG
+        VERIFIED_ICON_SVG,
+        SELLER_AVATAR_PRESETS,
+        renderSellerAvatarHtml
     };
 })();

@@ -209,6 +209,29 @@ async function uploadCoverToSupabase(file, userId) {
     return data?.publicUrl || null;
 }
 
+async function uploadSellerAvatarToSupabase(file, userId) {
+    if (!window.sb || !file || !userId) return null;
+    const optimized = await compressImageToSquareWebp(file, 400, 0.86);
+    const ext = optimized.type === "image/webp" ? "webp" : "jpg";
+    const path = `${userId}/avatar-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
+    const { error } = await window.sb.storage
+        .from("product-covers")
+        .upload(path, optimized, {
+            cacheControl: "31536000",
+            contentType: optimized.type,
+            upsert: false
+        });
+
+    if (error) {
+        throw new Error("Gagal mengunggah foto profil: " + error.message);
+    }
+
+    const { data } = window.sb.storage.from("product-covers").getPublicUrl(path);
+    return data?.publicUrl || null;
+}
+
+window.uploadSellerAvatarToSupabase = uploadSellerAvatarToSupabase;
+
 async function uploadProductPhotosToSupabase(photoItems, userId) {
     const urls = [];
     for (const item of photoItems) {

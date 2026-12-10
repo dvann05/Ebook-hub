@@ -9,6 +9,11 @@
     let sellPhotoList = [];
     let payoutLoadSeq = 0;
     let payoutHistoryTab = "payouts"; // 'payouts' | 'sales'
+    let editAvatarState = {
+        value: "", // "" (inisial) | "preset:..." | "https://..."
+        file: null,
+        previewUrl: ""
+    };
     let viewState = {
         search: "",
         category: "Semua",
@@ -237,12 +242,63 @@
     }
 
     /* ----------------------------------------------------------------------
-       Edit Store Profile Modal
+       Edit Store Profile Modal (Termasuk Foto Profil / Avatar Bawaan)
     ---------------------------------------------------------------------- */
+    function renderEditAvatarPicker(storeNameFallback) {
+        const previewEl = document.getElementById("esAvatarPreview");
+        const presetsEl = document.getElementById("esAvatarPresets");
+        const nameForInitial = (document.getElementById("esStoreName")?.value || "").trim() || storeNameFallback || "Toko";
+
+        if (previewEl) {
+            const currentVal = editAvatarState.previewUrl || editAvatarState.value || "";
+            if (window.EbookHubAuth?.renderSellerAvatarHtml) {
+                previewEl.innerHTML = window.EbookHubAuth.renderSellerAvatarHtml(currentVal, nameForInitial);
+            } else {
+                previewEl.innerHTML = `<div class="seller-avatar-lg">${esc(nameForInitial.charAt(0).toUpperCase())}</div>`;
+            }
+        }
+
+        if (presetsEl) {
+            const presets = window.EbookHubAuth?.SELLER_AVATAR_PRESETS || [];
+            const activeVal = editAvatarState.file ? "" : editAvatarState.value;
+            presetsEl.innerHTML = presets.map(p => `
+                <button type="button" class="seller-avatar-preset-btn ${activeVal === p.id ? "active" : ""}" data-avatar-preset="${esc(p.id)}" aria-label="Pilih avatar ${esc(p.label)}">
+                    <div class="seller-avatar-preset-icon" style="background:${p.bg};">${p.svg}</div>
+                    <span>${esc(p.label)}</span>
+                </button>
+            `).join("");
+
+            presetsEl.querySelectorAll("[data-avatar-preset]").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    if (editAvatarState.previewUrl && editAvatarState.previewUrl.startsWith("blob:")) {
+                        URL.revokeObjectURL(editAvatarState.previewUrl);
+                    }
+                    editAvatarState = {
+                        value: btn.dataset.avatarPreset,
+                        file: null,
+                        previewUrl: ""
+                    };
+                    renderEditAvatarPicker(storeNameFallback);
+                });
+            });
+        }
+    }
+
     function openEditStoreModal() {
         const user = window.EbookHubAuth?.getCurrentUser();
         if (!user) return;
         const ver = user.sellerVerification || {};
+
+        if (editAvatarState.previewUrl && editAvatarState.previewUrl.startsWith("blob:")) {
+            URL.revokeObjectURL(editAvatarState.previewUrl);
+        }
+        editAvatarState = {
+            value: ver.avatarUrl || "",
+            file: null,
+            previewUrl: ""
+        };
+        const fileInput = document.getElementById("esAvatarFile");
+        if (fileInput) fileInput.value = "";
 
         document.getElementById("esStoreName").value = ver.storeName || user.name || "";
         document.getElementById("esWhatsapp").value = ver.whatsapp || "";
@@ -268,6 +324,7 @@
         const bankHolderEl = document.getElementById("esBankHolder");
         if (bankHolderEl) bankHolderEl.value = ver.bankHolder || user.name || "";
 
+        renderEditAvatarPicker(ver.storeName || user.name || "Toko");
         document.getElementById("editStoreFormError").textContent = "";
         document.getElementById("editStoreModal")?.classList.add("open");
     }
@@ -610,7 +667,9 @@
             <section class="seller-profile-card">
                 <div class="seller-profile-top">
                     <div class="seller-identity">
-                        <div class="seller-avatar-lg" aria-hidden="true">${esc(storeInitial)}</div>
+                        ${window.EbookHubAuth?.renderSellerAvatarHtml
+                            ? window.EbookHubAuth.renderSellerAvatarHtml(ver.avatarUrl, storeName)
+                            : `<div class="seller-avatar-lg" aria-hidden="true">${esc(storeInitial)}</div>`}
                         <div class="seller-identity-text">
                             <div class="seller-title-row">
                                 <h1>${esc(storeName)}</h1>
@@ -1493,6 +1552,50 @@
             }
         });
 
+        // Edit Store Modal Avatar Picker Bindings
+        const avatarFileInput = document.getElementById("esAvatarFile");
+        document.getElementById("esUploadAvatarBtn")?.addEventListener("click", () => {
+            avatarFileInput?.click();
+        });
+        document.getElementById("esResetAvatarBtn")?.addEventListener("click", () => {
+            if (editAvatarState.previewUrl && editAvatarState.previewUrl.startsWith("blob:")) {
+                URL.revokeObjectURL(editAvatarState.previewUrl);
+            }
+            editAvatarState = { value: "", file: null, previewUrl: "" };
+            if (avatarFileInput) avatarFileInput.value = "";
+            renderEditAvatarPicker();
+        });
+        document.getElementById("esStoreName")?.addEventListener("input", () => {
+            if (!editAvatarState.value && !editAvatarState.file) {
+                renderEditAvatarPicker();
+            }
+        });
+        avatarFileInput?.addEventListener("change", () => {
+            const file = avatarFileInput.files?.[0];
+            const errEl = document.getElementById("editStoreFormError");
+            if (!file) return;
+            if (errEl) errEl.textContent = "";
+            if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+                if (errEl) errEl.textContent = "Format foto profil harus JPG, PNG, atau WebP.";
+                avatarFileInput.value = "";
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                if (errEl) errEl.textContent = "Ukuran foto profil maksimal 5 MB.";
+                avatarFileInput.value = "";
+                return;
+            }
+            if (editAvatarState.previewUrl && editAvatarState.previewUrl.startsWith("blob:")) {
+                URL.revokeObjectURL(editAvatarState.previewUrl);
+            }
+            editAvatarState = {
+                value: "",
+                file,
+                previewUrl: URL.createObjectURL(file)
+            };
+            renderEditAvatarPicker();
+        });
+
         // Submit Edit Store Profile Form
         document.getElementById("editStoreForm")?.addEventListener("submit", async e => {
             e.preventDefault();
@@ -1541,13 +1644,31 @@
             }
 
             saveBtn.disabled = true;
+            saveBtn.textContent = editAvatarState.file ? "Mengunggah foto..." : "Menyimpan...";
+
+            let finalAvatarUrl = editAvatarState.value || null;
+            if (editAvatarState.file) {
+                try {
+                    if (typeof window.uploadSellerAvatarToSupabase !== "function") {
+                        throw new Error("Fitur unggah foto belum siap.");
+                    }
+                    finalAvatarUrl = await window.uploadSellerAvatarToSupabase(editAvatarState.file, user.id);
+                } catch (uploadErr) {
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = "Simpan Profil";
+                    errEl.textContent = uploadErr.message || "Gagal mengunggah foto profil.";
+                    return;
+                }
+            }
+
             saveBtn.textContent = "Menyimpan...";
 
             const updatePayload = {
                 store_name: storeName,
                 store_category: category,
                 whatsapp,
-                portfolio: portfolio || null
+                portfolio: portfolio || null,
+                avatar_url: finalAvatarUrl
             };
             if (hasAnyBankInput) {
                 updatePayload.bank_name = bankName;
@@ -1555,10 +1676,23 @@
                 updatePayload.bank_holder = bankHolder;
             }
 
-            const { error } = await window.sb
+            let { error } = await window.sb
                 .from("profiles")
                 .update(updatePayload)
                 .eq("id", user.id);
+
+            // Fallback halus jika kolom avatar_url belum dijalankan di Supabase
+            if (error && /avatar_url/i.test(String(error.message || ""))) {
+                delete updatePayload.avatar_url;
+                const retry = await window.sb
+                    .from("profiles")
+                    .update(updatePayload)
+                    .eq("id", user.id);
+                error = retry.error;
+                if (!error) {
+                    window.EbookHubAuth?.showToast("Profil disimpan, jalankan patch-avatar-penjual.txt di Supabase agar foto profil aktif.", "info");
+                }
+            }
 
             saveBtn.disabled = false;
             saveBtn.textContent = "Simpan Profil";
@@ -1567,6 +1701,11 @@
                 errEl.textContent = "Gagal memperbarui profil toko: " + error.message;
                 return;
             }
+
+            if (editAvatarState.previewUrl && editAvatarState.previewUrl.startsWith("blob:")) {
+                URL.revokeObjectURL(editAvatarState.previewUrl);
+            }
+            editAvatarState = { value: finalAvatarUrl || "", file: null, previewUrl: "" };
 
             await window.EbookHubAuth.refreshProfile();
             editStoreModal?.classList.remove("open");
