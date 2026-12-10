@@ -4,7 +4,7 @@
 
 (function () {
     const CART_KEY = "ebookhub_cart_v2";
-    const PER_PAGE = 10;
+    const PER_PAGE = 12;
 
     const CATALOG_SHELVES = [
         { key: "Populer", title: "Populer" },
@@ -463,11 +463,8 @@
             });
         }
 
-        const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
-        if (state.page > totalPages) state.page = 1;
-
-        const start = (state.page - 1) * PER_PAGE;
-        const pageItems = filtered.slice(start, start + PER_PAGE);
+        const visibleCount = Math.min(filtered.length, Math.max(1, state.page) * PER_PAGE);
+        const pageItems = filtered.slice(0, visibleCount);
 
         if (!pageItems.length) {
             const presetCat = (state.category !== "Semua" && state.category !== "Populer") ? state.category : "Bisnis";
@@ -499,27 +496,22 @@
         grid.innerHTML = pageItems.map(p => buildProductCardHtml(p, ctx)).join("");
         bindProductCardEvents(grid);
 
-        // Pagination
+        // Load More (Muat Lebih Banyak)
         if (pagEl) {
-            if (totalPages <= 1) {
+            const remaining = filtered.length - pageItems.length;
+            if (remaining <= 0) {
                 pagEl.innerHTML = "";
             } else {
-                let html = `<button type="button" class="page-btn" data-page="${state.page - 1}" ${state.page === 1 ? "disabled" : ""} aria-label="Halaman sebelumnya">&larr;</button>`;
-                for (let i = 1; i <= totalPages; i++) {
-                    html += `<button type="button" class="page-btn ${i === state.page ? "active" : ""}" data-page="${i}">${i}</button>`;
-                }
-                html += `<button type="button" class="page-btn" data-page="${state.page + 1}" ${state.page === totalPages ? "disabled" : ""} aria-label="Halaman berikutnya">&rarr;</button>`;
-                pagEl.innerHTML = html;
-
-                pagEl.querySelectorAll("[data-page]").forEach(btn => {
-                    btn.addEventListener("click", () => {
-                        const target = Number(btn.dataset.page);
-                        if (target >= 1 && target <= totalPages) {
-                            state.page = target;
-                            renderCatalog();
-                            document.getElementById("katalog")?.scrollIntoView({ behavior: "smooth" });
-                        }
-                    });
+                const nextBatch = Math.min(PER_PAGE, remaining);
+                pagEl.innerHTML = `
+                    <div class="load-more-wrap">
+                        <span class="load-more-meta">Menampilkan <strong>${pageItems.length}</strong> dari <strong>${filtered.length}</strong> produk</span>
+                        <button type="button" class="btn btn-secondary" id="catalogLoadMoreBtn">Muat Lebih Banyak (+${nextBatch})</button>
+                    </div>
+                `;
+                document.getElementById("catalogLoadMoreBtn")?.addEventListener("click", () => {
+                    state.page += 1;
+                    renderCatalog();
                 });
             }
         }

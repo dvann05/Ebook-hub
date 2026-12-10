@@ -7,10 +7,12 @@
     const params = new URLSearchParams(window.location.search);
     const sellerId = (params.get("seller") || "").trim();
 
+    const STORE_PER_PAGE = 12;
     let publicProfile = null;
     let storeSearch = "";
     let storeCategory = "Semua";
     let storeSort = "newest";
+    let storeVisibleCount = STORE_PER_PAGE;
 
     function esc(str) {
         return window.EbookHubAuth?.escapeHtml
@@ -116,6 +118,9 @@
         else if (storeSort === "price-desc") filtered.sort((a, b) => (b.price || 0) - (a.price || 0));
         else if (storeSort === "rating") filtered.sort((a, b) => (b.rating || 0) - (a.rating || 0));
 
+        const visibleProducts = filtered.slice(0, storeVisibleCount);
+        const remainingProducts = Math.max(0, filtered.length - visibleProducts.length);
+
         const wishIds = window.EbookHubAuth?.getWishlistIds ? window.EbookHubAuth.getWishlistIds() : new Set();
         const ownedIds = window.EbookHubAuth?.getOwnedProductIds ? window.EbookHubAuth.getOwnedProductIds() : new Set();
 
@@ -194,10 +199,10 @@
                     </div>
                 ` : ""}
 
-                ${!filtered.length
+                ${!visibleProducts.length
                     ? `<div class="seller-empty-products"><p>Tidak ada produk yang cocok.</p></div>`
                     : `<div class="product-grid" style="display:grid;">
-                        ${filtered.map(p => {
+                        ${visibleProducts.map(p => {
                             const disc = typeof getDiscountPercent === "function" ? getDiscountPercent(p.price, p.originalPrice) : 0;
                             const isOwned = ownedIds.has(String(p.id));
                             const isWished = wishIds.has(String(p.id));
@@ -239,7 +244,13 @@
                             </article>
                             `;
                         }).join("")}
-                    </div>`
+                    </div>
+                    ${remainingProducts > 0 ? `
+                        <div class="load-more-wrap">
+                            <span class="load-more-meta">Menampilkan <strong>${visibleProducts.length}</strong> dari <strong>${filtered.length}</strong> produk</span>
+                            <button type="button" class="btn btn-secondary" id="storeLoadMoreBtn">Muat Lebih Banyak (+${Math.min(STORE_PER_PAGE, remainingProducts)})</button>
+                        </div>
+                    ` : ""}`
                 }
             </section>
         `;
@@ -269,13 +280,20 @@
         root.querySelectorAll("[data-store-cat]").forEach(btn => {
             btn.addEventListener("click", () => {
                 storeCategory = btn.dataset.storeCat || "Semua";
+                storeVisibleCount = STORE_PER_PAGE;
                 renderStore();
             });
+        });
+
+        root.querySelector("#storeLoadMoreBtn")?.addEventListener("click", () => {
+            storeVisibleCount += STORE_PER_PAGE;
+            renderStore();
         });
 
         root.querySelector("#storeSearchInput")?.addEventListener("input", e => {
             const pos = e.target.selectionStart;
             storeSearch = e.target.value;
+            storeVisibleCount = STORE_PER_PAGE;
             renderStore();
             const nextInput = root.querySelector("#storeSearchInput");
             if (nextInput) {
@@ -285,6 +303,7 @@
         });
         sortEl?.addEventListener("change", e => {
             storeSort = e.target.value;
+            storeVisibleCount = STORE_PER_PAGE;
             renderStore();
         });
         root.querySelectorAll("[data-store-wish]").forEach(btn => {
