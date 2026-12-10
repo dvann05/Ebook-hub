@@ -1457,5 +1457,85 @@
                 if (!isOpen) item.classList.add("open");
             });
         });
+
+        // Horizontal Auto-Scroll Promo Banner Carousel (2 detik sekali, loop kembali ke awal)
+        const promoTrack = document.getElementById("promoBannerTrack");
+        const promoDots = Array.from(document.querySelectorAll("#promoBannerDots .promo-dot"));
+        if (promoTrack && promoDots.length) {
+            const totalSlides = promoDots.length;
+            let currentSlide = 0;
+            let promoTimer = null;
+            let resumeTimeout = null;
+
+            const setActiveDot = idx => {
+                promoDots.forEach((d, i) => d.classList.toggle("active", i === idx));
+            };
+
+            const goToSlide = (idx, smooth = true) => {
+                currentSlide = ((idx % totalSlides) + totalSlides) % totalSlides;
+                promoTrack.scrollTo({
+                    left: currentSlide * promoTrack.clientWidth,
+                    behavior: smooth ? "smooth" : "auto"
+                });
+                setActiveDot(currentSlide);
+            };
+
+            const stopAuto = () => {
+                if (promoTimer) {
+                    clearInterval(promoTimer);
+                    promoTimer = null;
+                }
+            };
+
+            const startAuto = () => {
+                stopAuto();
+                promoTimer = setInterval(() => {
+                    goToSlide((currentSlide + 1) % totalSlides, true);
+                }, 2000);
+            };
+
+            promoDots.forEach(dot => {
+                dot.addEventListener("click", () => {
+                    goToSlide(Number(dot.dataset.slide || 0), true);
+                    startAuto();
+                });
+            });
+
+            // Sync dot jika user swipe manual di layar sentuh
+            let scrollSyncTimer = null;
+            promoTrack.addEventListener("scroll", () => {
+                if (scrollSyncTimer) clearTimeout(scrollSyncTimer);
+                scrollSyncTimer = setTimeout(() => {
+                    const w = promoTrack.clientWidth || 1;
+                    const idx = Math.round(promoTrack.scrollLeft / w);
+                    if (idx >= 0 && idx < totalSlides) {
+                        currentSlide = idx;
+                        setActiveDot(idx);
+                    }
+                }, 80);
+            }, { passive: true });
+
+            promoTrack.addEventListener("mouseenter", stopAuto);
+            promoTrack.addEventListener("mouseleave", startAuto);
+            promoTrack.addEventListener("touchstart", () => {
+                stopAuto();
+                if (resumeTimeout) clearTimeout(resumeTimeout);
+            }, { passive: true });
+            promoTrack.addEventListener("touchend", () => {
+                if (resumeTimeout) clearTimeout(resumeTimeout);
+                resumeTimeout = setTimeout(startAuto, 2500);
+            }, { passive: true });
+
+            // Klik banner kategori langsung memfilter katalog
+            promoTrack.querySelectorAll("[data-banner-cat]").forEach(link => {
+                link.addEventListener("click", () => {
+                    const cat = link.dataset.bannerCat;
+                    if (cat) selectCategory(cat, false);
+                });
+            });
+
+            window.addEventListener("resize", () => goToSlide(currentSlide, false));
+            startAuto();
+        }
     });
 })();

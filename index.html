@@ -37,7 +37,7 @@
     <link rel="icon" href="favicon.ico?v=2" sizes="any">
     <link rel="apple-touch-icon" href="favicon-180x180.png?v=2">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="assets/css/style.css?v=18">
+    <link rel="stylesheet" href="assets/css/style.css?v=19">
 </head>
 <body>
 
@@ -130,6 +130,59 @@
                     <div class="hero-actions">
                         <a href="#katalog" class="btn btn-primary btn-lg">Lihat Katalog</a>
                         <button type="button" class="btn btn-secondary btn-lg" id="heroSellBtn">Daftar Jadi Penjual</button>
+                    </div>
+
+                    <!-- Horizontal Auto-Scroll Promo Banner Carousel (5 Slide · 2 Detik) -->
+                    <div class="promo-carousel" id="promoBannerCarousel" aria-label="Sorotan Promo EbookHub">
+                        <div class="promo-carousel-track" id="promoBannerTrack">
+                            <a href="#katalog" class="promo-slide" data-banner-cat="Bisnis">
+                                <img src="assets/images/banners/banner-1.webp" alt="Koleksi E-Book Bisnis dan Panduan UMKM" loading="eager">
+                                <div class="promo-slide-overlay">
+                                    <span class="promo-slide-badge">Bisnis &amp; UMKM</span>
+                                    <strong>Panduan &amp; Template Keuangan Siap Pakai</strong>
+                                    <span>Praktis, terstruktur, langsung bisa diterapkan</span>
+                                </div>
+                            </a>
+                            <a href="#katalog" class="promo-slide" data-banner-cat="Template Desain">
+                                <img src="assets/images/banners/banner-2.webp" alt="Template Desain dan Konten Siap Edit" loading="lazy">
+                                <div class="promo-slide-overlay">
+                                    <span class="promo-slide-badge">Template Desain</span>
+                                    <strong>Aset Kreatif &amp; Konten Siap Edit</strong>
+                                    <span>Hemat waktu desain untuk brand &amp; media sosial</span>
+                                </div>
+                            </a>
+                            <a href="#katalog" class="promo-slide" data-banner-cat="Worksheet">
+                                <img src="assets/images/banners/banner-3.webp" alt="Worksheet dan E-Book Edukasi Anak" loading="lazy">
+                                <div class="promo-slide-overlay">
+                                    <span class="promo-slide-badge">Worksheet Edukasi</span>
+                                    <strong>Lembar Aktivitas &amp; Belajar Anak</strong>
+                                    <span>Siap cetak PDF, seru &amp; edukatif di rumah</span>
+                                </div>
+                            </a>
+                            <a href="#katalog" class="promo-slide" data-banner-cat="Programming &amp; AI">
+                                <img src="assets/images/banners/banner-4.webp" alt="E-Course, Programming, dan AI Starter Kit" loading="lazy">
+                                <div class="promo-slide-overlay">
+                                    <span class="promo-slide-badge">Programming &amp; AI</span>
+                                    <strong>Kode, Prompt AI &amp; Modul E-Course</strong>
+                                    <span>Tingkatkan skill digital lebih cepat</span>
+                                </div>
+                            </a>
+                            <a href="seller.html" class="promo-slide" data-banner-action="sell">
+                                <img src="assets/images/banners/banner-5.webp" alt="Buka Toko Kreator Digital di EbookHub" loading="lazy">
+                                <div class="promo-slide-overlay">
+                                    <span class="promo-slide-badge">Gabung Kreator</span>
+                                    <strong>Jual Karya Digitalmu di EbookHub</strong>
+                                    <span>Potongan hanya 5% &middot; Cair mulai Rp 25.000</span>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="promo-carousel-dots" id="promoBannerDots" aria-label="Pilih slide banner">
+                            <button type="button" class="promo-dot active" data-slide="0" aria-label="Banner 1"></button>
+                            <button type="button" class="promo-dot" data-slide="1" aria-label="Banner 2"></button>
+                            <button type="button" class="promo-dot" data-slide="2" aria-label="Banner 3"></button>
+                            <button type="button" class="promo-dot" data-slide="3" aria-label="Banner 4"></button>
+                            <button type="button" class="promo-dot" data-slide="4" aria-label="Banner 5"></button>
+                        </div>
                     </div>
 
                     <div class="hero-meta-strip">
@@ -613,6 +666,6 @@
     <script src="assets/js/supabase-client.js?v=6"></script>
     <script src="assets/js/data.js?v=11"></script>
     <script src="assets/js/auth.js?v=17"></script>
-    <script src="assets/js/app.js?v=12"></script>
+    <script src="assets/js/app.js?v=13"></script>
 </body>
 </html>
