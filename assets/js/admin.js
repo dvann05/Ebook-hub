@@ -380,12 +380,16 @@
         // Payout Paid / Reject
         root.querySelectorAll("[data-payout-paid]").forEach(btn => {
             btn.addEventListener("click", async () => {
-                const note = prompt("Catatan transfer (opsional, mis. No. Referensi Bank):", "Sudah ditransfer") ?? "";
+                const note = prompt("Catatan transfer (opsional, mis. No. Referensi Bank):", "Sudah ditransfer");
+                if (note === null) return;
+                btn.disabled = true;
                 const { error } = await window.sb
                     .from("payout_requests")
-                    .update({ status: "paid", admin_note: note, processed_at: new Date().toISOString() })
-                    .eq("id", btn.dataset.payoutPaid);
+                    .update({ status: "paid", admin_note: note.trim(), processed_at: new Date().toISOString() })
+                    .eq("id", btn.dataset.payoutPaid)
+                    .eq("status", "pending");
                 if (error) {
+                    btn.disabled = false;
                     window.EbookHubAuth?.showToast("Gagal memperbarui payout: " + error.message, "error");
                     return;
                 }
@@ -399,11 +403,14 @@
             btn.addEventListener("click", async () => {
                 const note = prompt("Alasan penolakan payout:", "Data rekening tidak sesuai");
                 if (note === null) return;
+                btn.disabled = true;
                 const { error } = await window.sb
                     .from("payout_requests")
-                    .update({ status: "rejected", admin_note: note, processed_at: new Date().toISOString() })
-                    .eq("id", btn.dataset.payoutReject);
+                    .update({ status: "rejected", admin_note: note.trim(), processed_at: new Date().toISOString() })
+                    .eq("id", btn.dataset.payoutReject)
+                    .eq("status", "pending");
                 if (error) {
+                    btn.disabled = false;
                     window.EbookHubAuth?.showToast("Gagal menolak payout: " + error.message, "error");
                     return;
                 }

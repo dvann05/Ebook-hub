@@ -785,9 +785,9 @@ begin
     into v_gross, v_paid_orders
     from public.orders o
     cross join lateral jsonb_array_elements(o.items) elem
-    join public.products p on p.id::text = elem->>'id'
+    left join public.products p on p.id::text = elem->>'id'
     where o.status = 'paid'
-      and p.seller_id = v_uid;
+      and coalesce(nullif(elem->>'seller_id', ''), p.seller_id::text) = v_uid::text;
 
     v_platform_fee := round((v_gross::numeric * v_fee_percent) / 100);
     v_net := greatest(0, v_gross - v_platform_fee);
@@ -839,7 +839,8 @@ begin
         raise exception 'Minimal penarikan dana adalah Rp 50.000.';
     end if;
 
-    select * into v_profile from public.profiles where id = v_uid;
+    -- Lock baris profil penjual agar pengecekan saldo & insert payout bersifat atomik (anti double-withdrawal)
+    select * into v_profile from public.profiles where id = v_uid for update;
     if not found or v_profile.seller_status <> 'verified' then
         raise exception 'Hanya penjual terverifikasi yang dapat mengajukan penarikan dana.';
     end if;

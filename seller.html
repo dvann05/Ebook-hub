@@ -211,6 +211,67 @@
                     <label for="esPortfolio">Link Portofolio / Media Sosial (Opsional)</label>
                     <input type="url" id="esPortfolio" class="form-control" placeholder="https://instagram.com/tokoanda">
                 </div>
+                <div class="verify-section-box" style="margin-bottom:16px;">
+                    <div class="verify-section-title">Rekening Pencairan Dana</div>
+                    <div class="form-row-2">
+                        <div class="form-group">
+                            <label for="esBankName">Bank / E-Wallet</label>
+                            <select id="esBankName" class="form-control">
+                                <option value="">-- Pilih Bank / E-Wallet --</option>
+                                <optgroup label="E-Wallet">
+                                    <option value="DANA">DANA</option>
+                                    <option value="GoPay">GoPay</option>
+                                    <option value="OVO">OVO</option>
+                                    <option value="ShopeePay">ShopeePay</option>
+                                    <option value="LinkAja">LinkAja</option>
+                                    <option value="Sakuku">Sakuku</option>
+                                    <option value="DOKU">DOKU</option>
+                                </optgroup>
+                                <optgroup label="Bank Nasional">
+                                    <option value="BCA">Bank BCA</option>
+                                    <option value="Mandiri">Bank Mandiri</option>
+                                    <option value="BRI">Bank BRI</option>
+                                    <option value="BNI">Bank BNI</option>
+                                    <option value="BSI">Bank Syariah Indonesia (BSI)</option>
+                                    <option value="BTN">Bank BTN</option>
+                                    <option value="CIMB Niaga">Bank CIMB Niaga</option>
+                                    <option value="Danamon">Bank Danamon</option>
+                                    <option value="Permata">Bank Permata</option>
+                                    <option value="OCBC">Bank OCBC</option>
+                                    <option value="Maybank">Bank Maybank</option>
+                                    <option value="Mega">Bank Mega</option>
+                                    <option value="Panin">Bank Panin</option>
+                                    <option value="Muamalat">Bank Muamalat</option>
+                                    <option value="Sinarmas">Bank Sinarmas</option>
+                                    <option value="Bank BJB">Bank BJB</option>
+                                    <option value="Bank DKI">Bank DKI</option>
+                                    <option value="Bank Jatim">Bank Jatim</option>
+                                    <option value="Bank Jateng">Bank Jateng</option>
+                                </optgroup>
+                                <optgroup label="Bank Digital">
+                                    <option value="SeaBank">SeaBank</option>
+                                    <option value="Bank Jago">Bank Jago</option>
+                                    <option value="Blu by BCA Digital">Blu by BCA Digital</option>
+                                    <option value="Jenius (BTPN)">Jenius (SMBC / BTPN)</option>
+                                    <option value="Bank Neo Commerce">Bank Neo Commerce (BNC)</option>
+                                    <option value="Allo Bank">Allo Bank</option>
+                                    <option value="Superbank">Superbank</option>
+                                    <option value="LINE Bank">LINE Bank</option>
+                                    <option value="Krom Bank">Krom Bank</option>
+                                    <option value="Hibank">Hibank</option>
+                                </optgroup>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="esBankAccount">Nomor Rekening / E-Wallet</label>
+                            <input type="text" id="esBankAccount" class="form-control" inputmode="numeric" placeholder="Contoh: 1234567890">
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="esBankHolder">Nama Pemilik Rekening</label>
+                        <input type="text" id="esBankHolder" class="form-control" placeholder="Sesuai buku tabungan / akun e-wallet">
+                    </div>
+                </div>
                 <div class="form-error" id="editStoreFormError"></div>
                 <div style="display:flex;gap:10px;justify-content:flex-end;">
                     <button type="button" class="btn btn-secondary" id="cancelEditStoreBtn">Batal</button>
@@ -234,6 +295,6 @@
     <script src="assets/js/supabase-client.js?v=6"></script>
     <script src="assets/js/data.js?v=10"></script>
     <script src="assets/js/auth.js?v=15"></script>
-    <script src="assets/js/seller.js?v=4"></script>
+    <script src="assets/js/seller.js?v=5"></script>
 </body>
 </html>

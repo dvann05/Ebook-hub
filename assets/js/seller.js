@@ -7,6 +7,7 @@
     const MAX_PRODUCT_PHOTOS = 3;
 
     let sellPhotoList = [];
+    let payoutLoadSeq = 0;
     let viewState = {
         search: "",
         category: "Semua",
@@ -252,6 +253,19 @@
         } else if (catEl) {
             catEl.value = "Semua Kategori";
         }
+
+        const bankEl = document.getElementById("esBankName");
+        if (bankEl) {
+            if (ver.bankName && Array.from(bankEl.options).some(o => o.value === ver.bankName)) {
+                bankEl.value = ver.bankName;
+            } else {
+                bankEl.value = "";
+            }
+        }
+        const bankAccEl = document.getElementById("esBankAccount");
+        if (bankAccEl) bankAccEl.value = ver.bankAccount || "";
+        const bankHolderEl = document.getElementById("esBankHolder");
+        if (bankHolderEl) bankHolderEl.value = ver.bankHolder || user.name || "";
 
         document.getElementById("editStoreFormError").textContent = "";
         document.getElementById("editStoreModal")?.classList.add("open");
@@ -800,6 +814,9 @@
         const body = document.getElementById("sellerPayoutBody");
         if (!body || !window.sb) return;
 
+        const seq = ++payoutLoadSeq;
+        const latestVer = window.EbookHubAuth?.getSellerVerification?.() || ver || {};
+
         try {
             const [balRes, reqRes] = await Promise.all([
                 window.sb.rpc("get_seller_balance"),
@@ -811,51 +828,88 @@
                     .limit(10)
             ]);
 
+            if (seq !== payoutLoadSeq) return;
+
             if (balRes.error) {
-                body.innerHTML = `<p style="font-size:0.85rem;color:var(--muted);">Fitur saldo penjual akan aktif setelah menjalankan <code>supabase/schema.sql</code> terbaru di Supabase SQL Editor.</p>`;
+                const errMsg = String(balRes.error.message || "");
+                const isMissingRpc =
+                    balRes.error.code === "PGRST202" ||
+                    balRes.error.code === "42883" ||
+                    /get_seller_balance/i.test(errMsg);
+                body.innerHTML = isMissingRpc
+                    ? `<p style="font-size:0.85rem;color:var(--muted);">Fitur saldo penjual akan aktif setelah menjalankan <code>supabase/schema.sql</code> terbaru di Supabase SQL Editor.</p>`
+                    : `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                           <p style="font-size:0.85rem;color:var(--muted);margin:0;">Gagal memuat ringkasan saldo: ${esc(errMsg || "Terjadi kesalahan jaringan.")}</p>
+                           <button type="button" class="btn btn-secondary btn-sm" id="retryPayoutLoadBtn">Coba Lagi</button>
+                       </div>`;
+                body.querySelector("#retryPayoutLoadBtn")?.addEventListener("click", () => {
+                    body.innerHTML = `<p style="font-size:0.86rem;color:var(--muted);">Memuat ringkasan saldo penjual...</p>`;
+                    loadSellerPayoutSection(user, latestVer);
+                });
                 return;
             }
 
             const bal = balRes.data || {};
-            const payouts = reqRes.data || [];
+            const payouts = reqRes.error ? [] : (reqRes.data || []);
+            const grossSales = Number(bal.gross_sales || 0);
+            const netEarnings = Number(bal.net_earnings || 0);
+            const pendingPayout = Number(bal.pending_payout || 0);
+            const totalPaidOut = Number(bal.total_paid_out || 0);
+            const paidItemsCount = Number(bal.paid_items_count || 0);
             const available = Number(bal.available_balance || 0);
-            const hasBank = Boolean(ver.bankName && ver.bankAccount && ver.bankHolder);
+            const hasBank = Boolean(
+                String(latestVer.bankName || "").trim() &&
+                String(latestVer.bankAccount || "").trim() &&
+                String(latestVer.bankHolder || "").trim()
+            );
+            const canWithdraw = available >= 50000 && hasBank;
 
             body.innerHTML = `
                 <div class="seller-kpi-grid" style="margin-top:0;margin-bottom:18px;">
                     <div class="seller-kpi-card">
                         <span>Penjualan Lunas (Gross)</span>
-                        <strong>${fmt(bal.gross_sales || 0)}</strong>
+                        <strong>${fmt(grossSales)}</strong>
+                        ${paidItemsCount > 0 ? `<small style="font-size:0.74rem;color:var(--muted);">${paidItemsCount} item terjual lunas</small>` : ""}
                     </div>
                     <div class="seller-kpi-card">
                         <span>Pendapatan Bersih (95%)</span>
-                        <strong>${fmt(bal.net_earnings || 0)}</strong>
+                        <strong>${fmt(netEarnings)}</strong>
+                        <small style="font-size:0.74rem;color:var(--muted);">Potongan platform ${Number(bal.platform_fee_percent || 5)}%</small>
                     </div>
                     <div class="seller-kpi-card">
-                        <span>Sedang Diproses / Cair</span>
-                        <strong>${fmt(Number(bal.pending_payout || 0) + Number(bal.total_paid_out || 0))}</strong>
+                        <span>Diproses / Sudah Cair</span>
+                        <strong>${fmt(pendingPayout + totalPaidOut)}</strong>
+                        <small style="font-size:0.74rem;color:var(--muted);">Diproses: ${fmt(pendingPayout)} &middot; Cair: ${fmt(totalPaidOut)}</small>
                     </div>
                     <div class="seller-kpi-card" style="border-color:var(--brand);background:var(--brand-soft);">
                         <span>Saldo Siap Cair</span>
                         <strong style="color:var(--brand);">${fmt(available)}</strong>
+                        <small style="font-size:0.74rem;color:var(--muted);">${available >= 50000 ? "Siap diajukan pencairan" : "Minimal pencairan Rp 50.000"}</small>
                     </div>
                 </div>
 
-                <form id="sellerPayoutForm" class="payout-request-bar">
-                    <div style="flex:1;min-width:200px;">
-                        <label for="payoutAmountInput" style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">Nominal Penarikan (Min. Rp 50.000)</label>
-                        <input type="number" id="payoutAmountInput" class="form-control" min="50000" max="${available}" step="1000" placeholder="Contoh: 50000" ${available < 50000 || !hasBank ? "disabled" : ""}>
+                <form id="sellerPayoutForm" class="payout-request-bar" novalidate>
+                    <div style="flex:1;min-width:220px;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+                            <label for="payoutAmountInput" style="font-size:0.8rem;font-weight:600;margin:0;">Nominal Penarikan (Min. Rp 50.000)</label>
+                            ${canWithdraw ? `<button type="button" id="payoutFillMaxBtn" style="background:none;border:none;padding:0;font-size:0.78rem;font-weight:600;color:var(--brand);cursor:pointer;text-decoration:underline;">Tarik Semua (${fmt(available)})</button>` : ""}
+                        </div>
+                        <input type="number" id="payoutAmountInput" class="form-control" min="50000" max="${available}" step="1" inputmode="numeric" placeholder="Contoh: 50000" ${!canWithdraw ? "disabled" : ""}>
                         <span class="form-hint">
                             ${hasBank
-                                ? `Rekening tujuan: ${esc(ver.bankName)} · ${esc(maskAccount(ver.bankAccount))} (${esc(ver.bankHolder)})`
-                                : `Lengkapi data rekening bank melalui tombol "Edit Profil Toko" terlebih dahulu.`}
+                                ? `Rekening tujuan: <strong>${esc(latestVer.bankName)}</strong> &middot; ${esc(maskAccount(latestVer.bankAccount))} (${esc(latestVer.bankHolder)}) &middot; <button type="button" id="payoutEditBankBtn" style="background:none;border:none;padding:0;color:var(--brand);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;">Ubah Rekening</button>`
+                                : `Data rekening pencairan belum lengkap. <button type="button" id="payoutEditBankBtn" style="background:none;border:none;padding:0;color:var(--brand);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;">Lengkapi di Edit Profil Toko</button>`}
                         </span>
                     </div>
-                    <button type="submit" class="btn btn-primary" id="payoutSubmitBtn" ${available < 50000 || !hasBank ? "disabled" : ""}>
+                    <button type="submit" class="btn btn-primary" id="payoutSubmitBtn" ${!canWithdraw ? "disabled" : ""}>
                         Ajukan Penarikan
                     </button>
                 </form>
                 <div class="form-error" id="payoutFormError" style="margin-top:6px;"></div>
+
+                ${reqRes.error ? `
+                    <p style="margin-top:12px;font-size:0.82rem;color:var(--muted);">Riwayat penarikan tidak dapat dimuat saat ini (${esc(reqRes.error.message)}).</p>
+                ` : ""}
 
                 ${payouts.length ? `
                     <div style="margin-top:16px;">
@@ -872,8 +926,8 @@
                                     <div>
                                         <strong style="font-size:0.92rem;">${fmt(pr.amount)}</strong>
                                         <div style="font-size:0.78rem;color:var(--muted);">
-                                            ${esc(pr.bank_name)} · ${esc(maskAccount(pr.bank_account))} · ${esc(formatDateId(pr.created_at))}
-                                            ${pr.admin_note ? ` · Catatan: ${esc(pr.admin_note)}` : ""}
+                                            ${esc(pr.bank_name)} &middot; ${esc(maskAccount(pr.bank_account))} &middot; ${esc(formatDateId(pr.created_at))}
+                                            ${pr.admin_note ? ` &middot; Catatan: ${esc(pr.admin_note)}` : ""}
                                         </div>
                                     </div>
                                     ${badge}
@@ -885,6 +939,19 @@
                 ` : ""}
             `;
 
+            body.querySelector("#payoutEditBankBtn")?.addEventListener("click", () => {
+                openEditStoreModal();
+                setTimeout(() => document.getElementById("esBankName")?.focus(), 80);
+            });
+
+            body.querySelector("#payoutFillMaxBtn")?.addEventListener("click", () => {
+                const amtEl = body.querySelector("#payoutAmountInput");
+                if (amtEl) {
+                    amtEl.value = String(Math.floor(available));
+                    amtEl.focus();
+                }
+            });
+
             body.querySelector("#sellerPayoutForm")?.addEventListener("submit", async e => {
                 e.preventDefault();
                 const errEl = body.querySelector("#payoutFormError");
@@ -892,8 +959,14 @@
                 const submitBtn = body.querySelector("#payoutSubmitBtn");
                 errEl.textContent = "";
 
-                const amount = Math.round(Number(amtEl.value || 0));
-                if (amount < 50000) {
+                if (!hasBank) {
+                    errEl.textContent = "Lengkapi rekening pencairan terlebih dahulu melalui Edit Profil Toko.";
+                    return;
+                }
+
+                const rawVal = String(amtEl.value || "").trim();
+                const amount = Math.floor(Number(rawVal));
+                if (!rawVal || !Number.isFinite(amount) || amount < 50000) {
                     errEl.textContent = "Minimal penarikan dana adalah Rp 50.000.";
                     return;
                 }
@@ -913,10 +986,18 @@
                 }
 
                 window.EbookHubAuth?.showToast("Permintaan penarikan dana berhasil dikirim ke admin!", "success");
-                loadSellerPayoutSection(user, ver);
+                loadSellerPayoutSection(user, window.EbookHubAuth?.getSellerVerification?.() || latestVer);
             });
         } catch (err) {
-            body.innerHTML = `<p style="font-size:0.85rem;color:var(--muted);">Gagal memuat saldo: ${esc(err.message)}</p>`;
+            if (seq !== payoutLoadSeq) return;
+            body.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <p style="font-size:0.85rem;color:var(--muted);margin:0;">Gagal memuat saldo: ${esc(err.message)}</p>
+                <button type="button" class="btn btn-secondary btn-sm" id="retryPayoutLoadBtn">Coba Lagi</button>
+            </div>`;
+            body.querySelector("#retryPayoutLoadBtn")?.addEventListener("click", () => {
+                body.innerHTML = `<p style="font-size:0.86rem;color:var(--muted);">Memuat ringkasan saldo penjual...</p>`;
+                loadSellerPayoutSection(user, latestVer);
+            });
         }
     }
 
@@ -1112,6 +1193,10 @@
             const category = document.getElementById("esCategory").value;
             const whatsapp = document.getElementById("esWhatsapp").value.trim();
             const portfolio = document.getElementById("esPortfolio").value.trim();
+            const bankName = (document.getElementById("esBankName")?.value || "").trim();
+            const bankAccountRaw = (document.getElementById("esBankAccount")?.value || "").trim();
+            const bankAccount = bankAccountRaw.replace(/\D/g, "");
+            const bankHolder = (document.getElementById("esBankHolder")?.value || "").trim();
             const errEl = document.getElementById("editStoreFormError");
             const saveBtn = document.getElementById("saveEditStoreBtn");
             errEl.textContent = "";
@@ -1129,17 +1214,40 @@
                 return;
             }
 
+            const hasAnyBankInput = Boolean(bankName || bankAccountRaw || bankHolder);
+            if (hasAnyBankInput) {
+                if (!bankName) {
+                    errEl.textContent = "Pilih Bank atau E-Wallet untuk rekening pencairan.";
+                    return;
+                }
+                if (bankAccount.length < 8) {
+                    errEl.textContent = "Nomor rekening / e-wallet minimal 8 digit angka.";
+                    return;
+                }
+                if (bankHolder.length < 2) {
+                    errEl.textContent = "Masukkan nama pemilik rekening yang valid.";
+                    return;
+                }
+            }
+
             saveBtn.disabled = true;
             saveBtn.textContent = "Menyimpan...";
 
+            const updatePayload = {
+                store_name: storeName,
+                store_category: category,
+                whatsapp,
+                portfolio: portfolio || null
+            };
+            if (hasAnyBankInput) {
+                updatePayload.bank_name = bankName;
+                updatePayload.bank_account = bankAccount;
+                updatePayload.bank_holder = bankHolder;
+            }
+
             const { error } = await window.sb
                 .from("profiles")
-                .update({
-                    store_name: storeName,
-                    store_category: category,
-                    whatsapp,
-                    portfolio: portfolio || null
-                })
+                .update(updatePayload)
                 .eq("id", user.id);
 
             saveBtn.disabled = false;
