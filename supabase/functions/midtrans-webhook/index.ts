@@ -78,13 +78,20 @@ Deno.serve(async (req: Request) => {
 
     const { data: order, error: fetchErr } = await adminClient
       .from("orders")
-      .select("id, status, items, coupon_code")
+      .select("id, status, total, items, coupon_code")
       .eq("id", orderId)
       .maybeSingle();
 
     if (fetchErr || !order) {
       return new Response(JSON.stringify({ ok: true, note: "Order tidak ditemukan" }), {
         status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (newStatus === "paid" && Math.round(Number(grossAmount)) !== Math.round(Number(order.total || 0))) {
+      return new Response(JSON.stringify({ error: "Nominal pembayaran tidak sesuai dengan total pesanan." }), {
+        status: 400,
         headers: { "Content-Type": "application/json" },
       });
     }

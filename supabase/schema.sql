@@ -379,9 +379,6 @@ create policy "Users can view own orders"
     using (auth.uid() = user_id or public.is_admin());
 
 drop policy if exists "Users can create own orders" on public.orders;
-create policy "Users can create own orders"
-    on public.orders for insert
-    with check (auth.uid() = user_id and status = 'pending');
 
 -- 3B. Tabel Tautan File Produk Privat (Anti Bocor Sebelum Bayar — Terlindungi RLS)
 -- Hanya pemilik produk (penjual) dan pembeli yang sudah memiliki pesanan (orders) yang dapat membaca file_url.
@@ -563,8 +560,7 @@ begin
 end;
 $$;
 
-revoke all on function public.increment_product_sales(uuid[]) from public;
-grant execute on function public.increment_product_sales(uuid[]) to authenticated;
+revoke all on function public.increment_product_sales(uuid[]) from public, anon, authenticated;
 
 -- 5. Storage Bucket Publik dengan Batasan MIME & Folder Isolation per User
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

@@ -345,36 +345,6 @@
         return cachedOrders;
     }
 
-    async function saveOrder(order) {
-        if (!window.sb || !currentUserState) {
-            throw new Error("Anda harus masuk akun terlebih dahulu.");
-        }
-        const { error } = await window.sb.from("orders").insert({
-            id: order.id,
-            user_id: currentUserState.id,
-            user_email: currentUserState.email,
-            user_name: currentUserState.name,
-            payment_method: order.paymentMethod,
-            total: Number(order.total || 0),
-            items: order.items || []
-        });
-
-        if (error) {
-            throw new Error(error.message);
-        }
-
-        // Increment product sales via RPC
-        const productIds = (order.items || []).map(i => i.id).filter(Boolean);
-        if (productIds.length) {
-            await window.sb.rpc("increment_product_sales", { product_ids: productIds });
-        }
-
-        await fetchUserOrders(currentUserState.id);
-        if (typeof window.fetchProductsFromSupabase === "function") {
-            await window.fetchProductsFromSupabase();
-        }
-    }
-
     async function createMidtransTransaction({ productIds, paymentMethod, couponCode = "" }) {
         if (!window.sb || !currentUserState) {
             throw new Error("Anda harus masuk akun terlebih dahulu.");
@@ -1975,7 +1945,6 @@
         openSellerVerificationModal,
         openAccountModal,
         openReviewModal,
-        saveOrder,
         createMidtransTransaction,
         resumeMidtransPayment,
         getOrders,
