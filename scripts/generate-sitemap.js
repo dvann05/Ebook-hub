@@ -31,7 +31,8 @@ async function fetchProducts() {
         { path: "/category.html", priority: "0.8", freq: "weekly" },
         { path: "/search.html", priority: "0.7", freq: "weekly" },
         { path: "/privacy.html", priority: "0.5", freq: "yearly" },
-        { path: "/terms.html", priority: "0.5", freq: "yearly" }
+        { path: "/terms.html", priority: "0.5", freq: "yearly" },
+        { path: "/refund.html", priority: "0.5", freq: "yearly" }
     ];
 
     for (const p of pages) {
