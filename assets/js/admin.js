@@ -4,9 +4,16 @@
    ========================================================================== */
 
 (function () {
+    const NOTIF_DRAFT_KEY = "ebookhub_admin_notif_draft_v1";
+    const ADMIN_TAB_KEY = "ebookhub_admin_active_tab_v1";
     const initialTabParam = new URLSearchParams(window.location.search).get("tab");
     const allowedTabs = ["sellers", "payouts", "notifications", "coupons", "orders", "products"];
-    let activeTab = allowedTabs.includes(initialTabParam) ? initialTabParam : "sellers";
+    let savedTab = "";
+    try { savedTab = sessionStorage.getItem(ADMIN_TAB_KEY) || ""; } catch (_) {}
+    let activeTab = allowedTabs.includes(initialTabParam)
+        ? initialTabParam
+        : (allowedTabs.includes(savedTab) ? savedTab : "sellers");
+    let loadedAdminUserId = null;
     let adminData = {
         profiles: [],
         payouts: [],
@@ -15,6 +22,48 @@
         orders: [],
         products: []
     };
+
+    function loadNotifDraft() {
+        try {
+            const raw = localStorage.getItem(NOTIF_DRAFT_KEY);
+            if (!raw) return {};
+            const parsed = JSON.parse(raw);
+            return parsed && typeof parsed === "object" ? parsed : {};
+        } catch (_) {
+            return {};
+        }
+    }
+
+    function saveNotifDraft(draft) {
+        try {
+            const hasContent = Boolean(
+                (draft.title || "").trim() ||
+                (draft.message || "").trim() ||
+                (draft.linkUrl || "").trim() ||
+                (draft.linkLabel || "").trim() ||
+                (draft.expiresRaw || "").trim()
+            );
+            if (!hasContent && (!draft.type || draft.type === "info") && (!draft.targetAudience || draft.targetAudience === "all")) {
+                localStorage.removeItem(NOTIF_DRAFT_KEY);
+                return;
+            }
+            localStorage.setItem(NOTIF_DRAFT_KEY, JSON.stringify(draft));
+        } catch (_) {}
+    }
+
+    function clearNotifDraft() {
+        try { localStorage.removeItem(NOTIF_DRAFT_KEY); } catch (_) {}
+    }
+
+    function hasNotifDraftContent(draft) {
+        return Boolean(
+            (draft.title || "").trim() ||
+            (draft.message || "").trim() ||
+            (draft.linkUrl || "").trim() ||
+            (draft.linkLabel || "").trim() ||
+            (draft.expiresRaw || "").trim()
+        );
+    }
 
     function esc(str) {
         return window.EbookHubAuth?.escapeHtml
@@ -193,52 +242,61 @@
                 sellers: "Penjual Terverifikasi"
             };
 
+            const draft = loadNotifDraft();
+            const draftHasText = hasNotifDraftContent(draft);
+
             tabContent = `
                 <form id="adminNotifForm" class="admin-coupon-form">
-                    <h4 style="margin-bottom:10px;font-family:var(--font-serif);font-size:1.15rem;">Buat Notifikasi untuk Pengguna</h4>
-                    <p style="font-size:0.82rem;color:var(--muted);margin-bottom:14px;">Notifikasi aktif akan langsung muncul di ikon lonceng navbar pada seluruh halaman website.</p>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+                        <h4 style="margin:0;font-family:var(--font-serif);font-size:1.15rem;">Buat Notifikasi untuk Pengguna</h4>
+                        <span id="ntDraftStatus" style="font-size:0.75rem;color:var(--brand);font-weight:600;${draftHasText ? "" : "display:none;"}">Draf tersimpan otomatis</span>
+                    </div>
+                    <p style="font-size:0.82rem;color:var(--muted);margin-bottom:14px;">Notifikasi aktif akan langsung muncul di ikon lonceng navbar pada seluruh halaman website. Ketikan Anda tersimpan otomatis meskipun pindah aplikasi untuk copy-paste.</p>
                     <div class="form-group">
                         <label for="ntTitle">Judul Notifikasi *</label>
-                        <input type="text" id="ntTitle" class="form-control" maxlength="140" placeholder="Contoh: Diskon Akhir Tahun 20% dengan kode LAUNCH20!" required>
+                        <input type="text" id="ntTitle" class="form-control" maxlength="140" placeholder="Contoh: Diskon Akhir Tahun 20% dengan kode LAUNCH20!" value="${esc(draft.title || "")}" required>
                     </div>
                     <div class="form-group">
                         <label for="ntMessage">Isi Pesan *</label>
-                        <textarea id="ntMessage" class="form-control" rows="3" maxlength="1000" placeholder="Tulis pesan pengumuman yang jelas dan ringkas untuk pengguna..." required></textarea>
+                        <textarea id="ntMessage" class="form-control" rows="4" maxlength="1000" placeholder="Tulis pesan pengumuman yang jelas dan ringkas untuk pengguna..." required>${esc(draft.message || "")}</textarea>
                     </div>
                     <div class="form-row-2">
                         <div class="form-group">
                             <label for="ntType">Kategori Notifikasi</label>
                             <select id="ntType" class="form-control">
-                                <option value="info">Informasi</option>
-                                <option value="promo">Promo / Diskon</option>
-                                <option value="update">Pembaruan Fitur</option>
-                                <option value="warning">Pengumuman Penting</option>
+                                <option value="info" ${(draft.type || "info") === "info" ? "selected" : ""}>Informasi</option>
+                                <option value="promo" ${draft.type === "promo" ? "selected" : ""}>Promo / Diskon</option>
+                                <option value="update" ${draft.type === "update" ? "selected" : ""}>Pembaruan Fitur</option>
+                                <option value="warning" ${draft.type === "warning" ? "selected" : ""}>Pengumuman Penting</option>
                             </select>
                         </div>
                         <div class="form-group">
                             <label for="ntAudience">Target Pengguna</label>
                             <select id="ntAudience" class="form-control">
-                                <option value="all">Semua Pengguna (Default)</option>
-                                <option value="buyers">Pembeli / Pengguna Umum</option>
-                                <option value="sellers">Penjual Terverifikasi</option>
+                                <option value="all" ${(draft.targetAudience || "all") === "all" ? "selected" : ""}>Semua Pengguna (Default)</option>
+                                <option value="buyers" ${draft.targetAudience === "buyers" ? "selected" : ""}>Pembeli / Pengguna Umum</option>
+                                <option value="sellers" ${draft.targetAudience === "sellers" ? "selected" : ""}>Penjual Terverifikasi</option>
                             </select>
                         </div>
                     </div>
                     <div class="form-row-2">
                         <div class="form-group">
                             <label for="ntLinkUrl">Tautan Tujuan (Opsional)</label>
-                            <input type="text" id="ntLinkUrl" class="form-control" placeholder="Contoh: index.html#katalog atau https://ebookhub.my.id/seller.html">
+                            <input type="text" id="ntLinkUrl" class="form-control" placeholder="Contoh: index.html#katalog atau https://ebookhub.my.id/seller.html" value="${esc(draft.linkUrl || "")}">
                         </div>
                         <div class="form-group">
                             <label for="ntLinkLabel">Teks Tombol Tautan (Opsional)</label>
-                            <input type="text" id="ntLinkLabel" class="form-control" maxlength="60" placeholder="Contoh: Lihat Promo">
+                            <input type="text" id="ntLinkLabel" class="form-control" maxlength="60" placeholder="Contoh: Lihat Promo" value="${esc(draft.linkLabel || "")}">
                         </div>
                     </div>
                     <div class="form-group">
                         <label for="ntExpires">Kadaluarsa Otomatis (Opsional)</label>
-                        <input type="datetime-local" id="ntExpires" class="form-control">
+                        <input type="datetime-local" id="ntExpires" class="form-control" value="${esc(draft.expiresRaw || "")}">
                     </div>
-                    <button type="submit" class="btn btn-primary btn-sm" id="ntSubmitBtn">+ Kirim Notifikasi</button>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <button type="submit" class="btn btn-primary btn-sm" id="ntSubmitBtn">+ Kirim Notifikasi</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="ntClearDraftBtn" style="${draftHasText ? "" : "display:none;"}">Bersihkan Draf</button>
+                    </div>
                 </form>
 
                 <div style="margin-top:18px;display:flex;flex-direction:column;gap:8px;">
@@ -443,6 +501,7 @@
         root.querySelectorAll("[data-adm-tab]").forEach(btn => {
             btn.addEventListener("click", () => {
                 activeTab = btn.dataset.admTab;
+                try { sessionStorage.setItem(ADMIN_TAB_KEY, activeTab); } catch (_) {}
                 renderAdmin();
             });
         });
@@ -532,8 +591,38 @@
             });
         });
 
-        // Create / Manage Notifications
-        root.querySelector("#adminNotifForm")?.addEventListener("submit", async e => {
+        // Create / Manage Notifications (Auto-save draft agar aman saat pindah aplikasi copy-paste)
+        const notifForm = root.querySelector("#adminNotifForm");
+        const syncNotifDraft = () => {
+            if (!notifForm) return;
+            const currentDraft = {
+                title: document.getElementById("ntTitle")?.value || "",
+                message: document.getElementById("ntMessage")?.value || "",
+                type: document.getElementById("ntType")?.value || "info",
+                targetAudience: document.getElementById("ntAudience")?.value || "all",
+                linkUrl: document.getElementById("ntLinkUrl")?.value || "",
+                linkLabel: document.getElementById("ntLinkLabel")?.value || "",
+                expiresRaw: document.getElementById("ntExpires")?.value || ""
+            };
+            saveNotifDraft(currentDraft);
+            const hasText = hasNotifDraftContent(currentDraft);
+            const statusEl = document.getElementById("ntDraftStatus");
+            const clearBtn = document.getElementById("ntClearDraftBtn");
+            if (statusEl) statusEl.style.display = hasText ? "" : "none";
+            if (clearBtn) clearBtn.style.display = hasText ? "" : "none";
+        };
+
+        notifForm?.addEventListener("input", syncNotifDraft);
+        notifForm?.addEventListener("change", syncNotifDraft);
+
+        root.querySelector("#ntClearDraftBtn")?.addEventListener("click", () => {
+            if (!confirm("Bersihkan draf notifikasi yang sedang ditulis?")) return;
+            clearNotifDraft();
+            renderAdmin();
+            window.EbookHubAuth?.showToast("Draf notifikasi dibersihkan.", "info");
+        });
+
+        notifForm?.addEventListener("submit", async e => {
             e.preventDefault();
             const submitBtn = document.getElementById("ntSubmitBtn");
             const title = document.getElementById("ntTitle").value.trim();
@@ -571,6 +660,7 @@
                 window.EbookHubAuth?.showToast("Gagal mengirim notifikasi: " + error.message, "error");
                 return;
             }
+            clearNotifDraft();
             window.EbookHubAuth?.showToast("Notifikasi berhasil dikirim ke pengguna!", "success");
             await fetchAdminData();
             renderAdmin();
@@ -685,16 +775,24 @@
         });
     }
 
-    async function initAdmin() {
+    async function initAdmin(forceReload = false) {
         const user = window.EbookHubAuth?.getCurrentUser();
-        if (user && user.role === "admin") {
+        const nextAdminId = user && user.role === "admin" ? user.id : null;
+
+        // Jangan mereset form saat token sesi diperbarui otomatis ketika admin kembali dari pindah aplikasi
+        if (!forceReload && nextAdminId && loadedAdminUserId === nextAdminId) {
+            return;
+        }
+
+        loadedAdminUserId = nextAdminId;
+        if (nextAdminId) {
             await fetchAdminData();
         }
         renderAdmin();
     }
 
     document.addEventListener("DOMContentLoaded", () => {
-        window.addEventListener("ebookhub:authchange", initAdmin);
-        setTimeout(initAdmin, 250);
+        window.addEventListener("ebookhub:authchange", () => initAdmin(false));
+        setTimeout(() => initAdmin(false), 250);
     });
 })();
