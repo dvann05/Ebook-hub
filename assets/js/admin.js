@@ -4,10 +4,13 @@
    ========================================================================== */
 
 (function () {
-    let activeTab = "sellers";
+    const initialTabParam = new URLSearchParams(window.location.search).get("tab");
+    const allowedTabs = ["sellers", "payouts", "notifications", "coupons", "orders", "products"];
+    let activeTab = allowedTabs.includes(initialTabParam) ? initialTabParam : "sellers";
     let adminData = {
         profiles: [],
         payouts: [],
+        notifications: [],
         coupons: [],
         orders: [],
         products: []
@@ -46,9 +49,10 @@
 
     async function fetchAdminData() {
         if (!window.sb) return;
-        const [profRes, payRes, coupRes, ordRes, prodRes] = await Promise.all([
+        const [profRes, payRes, notifRes, coupRes, ordRes, prodRes] = await Promise.all([
             window.sb.from("profiles").select("*").order("verification_submitted_at", { ascending: false, nullsFirst: false }),
             window.sb.from("payout_requests").select("*").order("created_at", { ascending: false }),
+            window.sb.from("notifications").select("*").order("created_at", { ascending: false }).limit(50),
             window.sb.from("coupons").select("*").order("created_at", { ascending: false }),
             window.sb.from("orders").select("*").order("created_at", { ascending: false }).limit(100),
             window.sb.from("products").select("id, title, category, price, sales, seller, seller_email, image, created_at").order("created_at", { ascending: false })
@@ -57,6 +61,7 @@
         adminData = {
             profiles: profRes.data || [],
             payouts: payRes.data || [],
+            notifications: notifRes.data || [],
             coupons: coupRes.data || [],
             orders: ordRes.data || [],
             products: prodRes.data || []
@@ -175,6 +180,104 @@
                     </div>
                     `;
                 }).join("");
+        } else if (activeTab === "notifications") {
+            const typeLabels = {
+                info: "Informasi",
+                promo: "Promo",
+                update: "Pembaruan",
+                warning: "Penting"
+            };
+            const audienceLabels = {
+                all: "Semua Pengguna",
+                buyers: "Pembeli / Umum",
+                sellers: "Penjual Terverifikasi"
+            };
+
+            tabContent = `
+                <form id="adminNotifForm" class="admin-coupon-form">
+                    <h4 style="margin-bottom:10px;font-family:var(--font-serif);font-size:1.15rem;">Buat Notifikasi untuk Pengguna</h4>
+                    <p style="font-size:0.82rem;color:var(--muted);margin-bottom:14px;">Notifikasi aktif akan langsung muncul di ikon lonceng navbar pada seluruh halaman website.</p>
+                    <div class="form-group">
+                        <label for="ntTitle">Judul Notifikasi *</label>
+                        <input type="text" id="ntTitle" class="form-control" maxlength="140" placeholder="Contoh: Diskon Akhir Tahun 20% dengan kode LAUNCH20!" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="ntMessage">Isi Pesan *</label>
+                        <textarea id="ntMessage" class="form-control" rows="3" maxlength="1000" placeholder="Tulis pesan pengumuman yang jelas dan ringkas untuk pengguna..." required></textarea>
+                    </div>
+                    <div class="form-row-2">
+                        <div class="form-group">
+                            <label for="ntType">Kategori Notifikasi</label>
+                            <select id="ntType" class="form-control">
+                                <option value="info">Informasi</option>
+                                <option value="promo">Promo / Diskon</option>
+                                <option value="update">Pembaruan Fitur</option>
+                                <option value="warning">Pengumuman Penting</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="ntAudience">Target Pengguna</label>
+                            <select id="ntAudience" class="form-control">
+                                <option value="all">Semua Pengguna (Default)</option>
+                                <option value="buyers">Pembeli / Pengguna Umum</option>
+                                <option value="sellers">Penjual Terverifikasi</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row-2">
+                        <div class="form-group">
+                            <label for="ntLinkUrl">Tautan Tujuan (Opsional)</label>
+                            <input type="text" id="ntLinkUrl" class="form-control" placeholder="Contoh: index.html#katalog atau https://ebookhub.my.id/seller.html">
+                        </div>
+                        <div class="form-group">
+                            <label for="ntLinkLabel">Teks Tombol Tautan (Opsional)</label>
+                            <input type="text" id="ntLinkLabel" class="form-control" maxlength="60" placeholder="Contoh: Lihat Promo">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="ntExpires">Kadaluarsa Otomatis (Opsional)</label>
+                        <input type="datetime-local" id="ntExpires" class="form-control">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm" id="ntSubmitBtn">+ Kirim Notifikasi</button>
+                </form>
+
+                <div style="margin-top:18px;display:flex;flex-direction:column;gap:8px;">
+                    ${!adminData.notifications.length
+                        ? `<p style="color:var(--muted);">Belum ada notifikasi yang dibuat.</p>`
+                        : adminData.notifications.map(n => {
+                            const isExpired = n.expires_at && new Date(n.expires_at).getTime() <= Date.now();
+                            const statusBadge = !n.is_active
+                                ? `<span class="badge-status badge-unverified">Nonaktif</span>`
+                                : isExpired
+                                    ? `<span class="badge-status badge-unverified">Kadaluarsa</span>`
+                                    : `<span class="badge-status badge-verified">Aktif</span>`;
+                            const typeKey = typeLabels[n.type] ? n.type : "info";
+                            return `
+                                <div class="account-list-item" style="flex-direction:column;align-items:stretch;gap:8px;">
+                                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+                                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                            <span class="notif-type-tag type-${typeKey}">${typeLabels[typeKey]}</span>
+                                            <span class="badge-status badge-pending" style="font-size:0.7rem;">${esc(audienceLabels[n.target_audience] || "Semua Pengguna")}</span>
+                                            ${statusBadge}
+                                        </div>
+                                        <span style="font-size:0.78rem;color:var(--muted);">${esc(formatDate(n.created_at))}</span>
+                                    </div>
+                                    <div>
+                                        <strong style="font-size:0.96rem;display:block;margin-bottom:3px;">${esc(n.title)}</strong>
+                                        <p style="font-size:0.83rem;color:var(--ink-2);margin:0;white-space:pre-line;">${esc(n.message)}</p>
+                                        ${n.link_url ? `<div style="font-size:0.78rem;color:var(--brand);margin-top:5px;">Tautan: <strong>${esc(n.link_label || "Lihat Selengkapnya")}</strong> (${esc(n.link_url)})</div>` : ""}
+                                        ${n.expires_at ? `<div style="font-size:0.76rem;color:var(--muted);margin-top:3px;">Kadaluarsa: ${esc(formatDate(n.expires_at))}</div>` : ""}
+                                    </div>
+                                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                        <button type="button" class="btn btn-secondary btn-sm" data-notif-toggle="${n.id}" data-active="${n.is_active ? "1" : "0"}">${n.is_active ? "Nonaktifkan" : "Aktifkan"}</button>
+                                        <button type="button" class="btn btn-danger-soft" data-notif-delete="${n.id}">Hapus</button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join("")
+                    }
+                </div>
+            `;
         } else if (activeTab === "coupons") {
             tabContent = `
                 <form id="adminCouponForm" class="admin-coupon-form">
@@ -321,6 +424,7 @@
                 <div class="account-tabs" style="margin-bottom:18px;">
                     <button type="button" class="account-tab ${activeTab === "sellers" ? "active" : ""}" data-adm-tab="sellers">Verifikasi Penjual (${pendingSellers.length})</button>
                     <button type="button" class="account-tab ${activeTab === "payouts" ? "active" : ""}" data-adm-tab="payouts">Payout Penjual (${pendingPayouts.length})</button>
+                    <button type="button" class="account-tab ${activeTab === "notifications" ? "active" : ""}" data-adm-tab="notifications">Notifikasi (${adminData.notifications.filter(n => n.is_active && (!n.expires_at || new Date(n.expires_at).getTime() > Date.now())).length})</button>
                     <button type="button" class="account-tab ${activeTab === "coupons" ? "active" : ""}" data-adm-tab="coupons">Kode Promo (${adminData.coupons.length})</button>
                     <button type="button" class="account-tab ${activeTab === "orders" ? "active" : ""}" data-adm-tab="orders">Pesanan (${adminData.orders.length})</button>
                     <button type="button" class="account-tab ${activeTab === "products" ? "active" : ""}" data-adm-tab="products">Moderasi Produk (${adminData.products.length})</button>
@@ -425,6 +529,84 @@
                 window.EbookHubAuth?.showToast("Permintaan payout ditolak.", "info");
                 await fetchAdminData();
                 renderAdmin();
+            });
+        });
+
+        // Create / Manage Notifications
+        root.querySelector("#adminNotifForm")?.addEventListener("submit", async e => {
+            e.preventDefault();
+            const submitBtn = document.getElementById("ntSubmitBtn");
+            const title = document.getElementById("ntTitle").value.trim();
+            const message = document.getElementById("ntMessage").value.trim();
+            const type = document.getElementById("ntType").value;
+            const targetAudience = document.getElementById("ntAudience").value;
+            const linkUrl = document.getElementById("ntLinkUrl").value.trim();
+            const linkLabel = document.getElementById("ntLinkLabel").value.trim();
+            const expiresRaw = document.getElementById("ntExpires").value;
+
+            if (!title || !message) {
+                window.EbookHubAuth?.showToast("Judul dan isi pesan notifikasi wajib diisi.", "error");
+                return;
+            }
+            if (linkUrl && !/^(https?:\/\/|\/|[a-z0-9_-]+\.html(#.*)?|#)/i.test(linkUrl)) {
+                window.EbookHubAuth?.showToast("Format tautan tidak valid. Gunakan https://..., /..., #..., atau nama-halaman.html.", "error");
+                return;
+            }
+
+            if (submitBtn) submitBtn.disabled = true;
+            const { error } = await window.sb.from("notifications").insert({
+                title,
+                message,
+                type,
+                target_audience: targetAudience,
+                link_url: linkUrl || null,
+                link_label: linkLabel || null,
+                expires_at: expiresRaw ? new Date(expiresRaw).toISOString() : null,
+                is_active: true,
+                created_by: user.id
+            });
+            if (submitBtn) submitBtn.disabled = false;
+
+            if (error) {
+                window.EbookHubAuth?.showToast("Gagal mengirim notifikasi: " + error.message, "error");
+                return;
+            }
+            window.EbookHubAuth?.showToast("Notifikasi berhasil dikirim ke pengguna!", "success");
+            await fetchAdminData();
+            renderAdmin();
+            window.EbookHubAuth?.refreshNotifications?.();
+        });
+
+        root.querySelectorAll("[data-notif-toggle]").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                const isActive = btn.dataset.active === "1";
+                const { error } = await window.sb
+                    .from("notifications")
+                    .update({ is_active: !isActive })
+                    .eq("id", btn.dataset.notifToggle);
+                if (error) {
+                    window.EbookHubAuth?.showToast("Gagal mengubah status notifikasi: " + error.message, "error");
+                    return;
+                }
+                window.EbookHubAuth?.showToast(!isActive ? "Notifikasi diaktifkan." : "Notifikasi dinonaktifkan.", "info");
+                await fetchAdminData();
+                renderAdmin();
+                window.EbookHubAuth?.refreshNotifications?.();
+            });
+        });
+
+        root.querySelectorAll("[data-notif-delete]").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                if (!confirm("Hapus notifikasi ini secara permanen?")) return;
+                const { error } = await window.sb.from("notifications").delete().eq("id", btn.dataset.notifDelete);
+                if (error) {
+                    window.EbookHubAuth?.showToast("Gagal menghapus notifikasi: " + error.message, "error");
+                    return;
+                }
+                window.EbookHubAuth?.showToast("Notifikasi dihapus.", "info");
+                await fetchAdminData();
+                renderAdmin();
+                window.EbookHubAuth?.refreshNotifications?.();
             });
         });
 

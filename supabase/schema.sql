@@ -1040,3 +1040,69 @@ create table if not exists public.seller_otps (
 );
 
 alter table public.seller_otps enable row level security;
+
+-- ============================================================================
+-- 11. Tabel Notifikasi Pengumuman Admin untuk Semua Pengguna
+-- ============================================================================
+create table if not exists public.notifications (
+    id uuid primary key default gen_random_uuid(),
+    title text not null,
+    message text not null,
+    type text not null default 'info'
+        check (type in ('info', 'promo', 'update', 'warning')),
+    target_audience text not null default 'all'
+        check (target_audience in ('all', 'buyers', 'sellers')),
+    link_url text,
+    link_label text,
+    is_active boolean not null default true,
+    expires_at timestamptz,
+    created_by uuid references auth.users(id) on delete set null,
+    created_at timestamptz not null default now()
+);
+
+alter table public.notifications drop constraint if exists notifications_title_len_chk;
+alter table public.notifications add constraint notifications_title_len_chk
+    check (char_length(trim(title)) between 1 and 140);
+
+alter table public.notifications drop constraint if exists notifications_message_len_chk;
+alter table public.notifications add constraint notifications_message_len_chk
+    check (char_length(trim(message)) between 1 and 1000);
+
+alter table public.notifications drop constraint if exists notifications_link_url_chk;
+alter table public.notifications add constraint notifications_link_url_chk
+    check (link_url is null or trim(link_url) = '' or trim(link_url) ~* '^(https?://|/|[a-z0-9_-]+\.html(#.*)?|#)');
+
+create index if not exists idx_notifications_active_created
+    on public.notifications (is_active, created_at desc);
+
+alter table public.notifications enable row level security;
+
+drop policy if exists "Public can view active notifications" on public.notifications;
+create policy "Public can view active notifications"
+    on public.notifications for select
+    using (
+        public.is_admin()
+        or (
+            is_active = true
+            and (expires_at is null or expires_at > now())
+        )
+    );
+
+drop policy if exists "Admin can insert notifications" on public.notifications;
+create policy "Admin can insert notifications"
+    on public.notifications for insert
+    with check (public.is_admin());
+
+drop policy if exists "Admin can update notifications" on public.notifications;
+create policy "Admin can update notifications"
+    on public.notifications for update
+    using (public.is_admin())
+    with check (public.is_admin());
+
+drop policy if exists "Admin can delete notifications" on public.notifications;
+create policy "Admin can delete notifications"
+    on public.notifications for delete
+    using (public.is_admin());
+
+grant select on public.notifications to anon, authenticated;
+grant insert, update, delete on public.notifications to authenticated;

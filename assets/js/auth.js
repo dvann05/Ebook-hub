@@ -1912,9 +1912,336 @@
     }
 
     /* ----------------------------------------------------------------------
+       Notifikasi Pengumuman (Logo Lonceng di Semua Halaman)
+    ---------------------------------------------------------------------- */
+    let cachedNotifications = [];
+    let notifPanelOpen = false;
+    let notifLoading = false;
+    const NOTIF_READ_STORAGE_KEY = "ebookhub_read_notifs_v1";
+
+    const NOTIF_TYPE_META = {
+        info: {
+            label: "Informasi",
+            icon: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`
+        },
+        promo: {
+            label: "Promo",
+            icon: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>`
+        },
+        update: {
+            label: "Pembaruan",
+            icon: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`
+        },
+        warning: {
+            label: "Penting",
+            icon: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`
+        }
+    };
+
+    function getNotifScopeKey() {
+        return currentUserState?.id || "guest";
+    }
+
+    function getReadNotifIds() {
+        try {
+            const raw = localStorage.getItem(NOTIF_READ_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : {};
+            const list = Array.isArray(parsed[getNotifScopeKey()]) ? parsed[getNotifScopeKey()] : [];
+            return new Set(list);
+        } catch (_) {
+            return new Set();
+        }
+    }
+
+    function saveReadNotifIds(idSet) {
+        try {
+            const raw = localStorage.getItem(NOTIF_READ_STORAGE_KEY);
+            const parsed = raw && raw.startsWith("{") ? JSON.parse(raw) : {};
+            parsed[getNotifScopeKey()] = Array.from(idSet).slice(-120);
+            localStorage.setItem(NOTIF_READ_STORAGE_KEY, JSON.stringify(parsed));
+        } catch (_) {}
+    }
+
+    function sanitizeNotifLink(url) {
+        const raw = String(url || "").trim();
+        if (!raw) return "";
+        if (/^https?:\/\//i.test(raw)) return raw;
+        if ((/^\/[^/]/.test(raw) || /^#[a-z0-9_-]/i.test(raw) || /^[a-z0-9_-]+\.html(#.*)?$/i.test(raw)) && !raw.includes("..")) {
+            return raw;
+        }
+        return "";
+    }
+
+    function formatNotifRelativeTime(dateStr) {
+        if (!dateStr) return "";
+        const d = new Date(dateStr);
+        if (Number.isNaN(d.getTime())) return "";
+        const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+        if (diffSec < 60) return "Baru saja";
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return `${diffMin} menit lalu`;
+        const diffHour = Math.floor(diffMin / 60);
+        if (diffHour < 24) return `${diffHour} jam lalu`;
+        const diffDay = Math.floor(diffHour / 24);
+        if (diffDay < 7) return `${diffDay} hari lalu`;
+        return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+    }
+
+    function getVisibleNotifications() {
+        const now = Date.now();
+        const user = getCurrentUser();
+        const userIsAdmin = user?.role === "admin";
+        const userIsSeller = user?.sellerVerification?.status === "verified";
+
+        return cachedNotifications.filter(n => {
+            if (!n || n.is_active === false) return false;
+            if (n.expires_at) {
+                const exp = new Date(n.expires_at).getTime();
+                if (!Number.isNaN(exp) && exp <= now) return false;
+            }
+            const audience = n.target_audience || "all";
+            if (audience === "all" || userIsAdmin) return true;
+            if (audience === "sellers") return userIsSeller;
+            if (audience === "buyers") return !userIsSeller;
+            return true;
+        });
+    }
+
+    function ensureNotifBell() {
+        const authNav = document.getElementById("authNavArea");
+        if (!authNav || !authNav.parentElement) return null;
+
+        let wrap = document.getElementById("notifBellWrap");
+        if (wrap) return wrap;
+
+        wrap = document.createElement("div");
+        wrap.className = "notif-bell-wrap";
+        wrap.id = "notifBellWrap";
+        wrap.innerHTML = `
+            <button type="button" class="icon-btn notif-bell-btn" id="openNotifBtn" aria-label="Notifikasi" aria-expanded="false" aria-haspopup="true" title="Notifikasi">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                </svg>
+                <span class="notif-badge empty" id="notifBadge">0</span>
+            </button>
+            <div class="notif-panel" id="notifPanel" role="dialog" aria-label="Daftar Notifikasi" hidden>
+                <div class="notif-panel-header">
+                    <div class="notif-panel-title-wrap">
+                        <strong>Notifikasi</strong>
+                        <span class="notif-unread-pill" id="notifUnreadPill" hidden>0 baru</span>
+                    </div>
+                    <div class="notif-panel-actions">
+                        <button type="button" class="notif-mark-all-btn" id="notifMarkAllBtn" hidden>Tandai dibaca</button>
+                        <button type="button" class="notif-close-btn" id="closeNotifPanelBtn" aria-label="Tutup notifikasi">&times;</button>
+                    </div>
+                </div>
+                <div class="notif-panel-body" id="notifPanelBody">
+                    <div class="notif-empty">
+                        <p>Memuat notifikasi...</p>
+                    </div>
+                </div>
+                <div class="notif-panel-footer" id="notifPanelFooter" hidden></div>
+            </div>
+        `;
+
+        authNav.parentElement.insertBefore(wrap, authNav);
+
+        const openBtn = wrap.querySelector("#openNotifBtn");
+        const closeBtn = wrap.querySelector("#closeNotifPanelBtn");
+        const markAllBtn = wrap.querySelector("#notifMarkAllBtn");
+
+        openBtn?.addEventListener("click", e => {
+            e.stopPropagation();
+            toggleNotifPanel(!notifPanelOpen);
+        });
+
+        closeBtn?.addEventListener("click", e => {
+            e.stopPropagation();
+            toggleNotifPanel(false);
+        });
+
+        markAllBtn?.addEventListener("click", e => {
+            e.stopPropagation();
+            markAllNotificationsRead();
+        });
+
+        document.addEventListener("click", e => {
+            if (!notifPanelOpen) return;
+            if (!wrap.contains(e.target)) {
+                toggleNotifPanel(false);
+            }
+        });
+
+        document.addEventListener("keydown", e => {
+            if (e.key === "Escape" && notifPanelOpen) {
+                toggleNotifPanel(false);
+            }
+        });
+
+        return wrap;
+    }
+
+    function toggleNotifPanel(open) {
+        const panel = document.getElementById("notifPanel");
+        const btn = document.getElementById("openNotifBtn");
+        if (!panel || !btn) return;
+        notifPanelOpen = Boolean(open);
+        panel.hidden = !notifPanelOpen;
+        btn.setAttribute("aria-expanded", notifPanelOpen ? "true" : "false");
+        btn.classList.toggle("active", notifPanelOpen);
+        if (notifPanelOpen) {
+            renderNotificationsUI();
+        }
+    }
+
+    function markNotificationRead(id) {
+        if (!id) return;
+        const readSet = getReadNotifIds();
+        if (!readSet.has(id)) {
+            readSet.add(id);
+            saveReadNotifIds(readSet);
+            renderNotificationsUI();
+        }
+    }
+
+    function markAllNotificationsRead() {
+        const visible = getVisibleNotifications();
+        const readSet = getReadNotifIds();
+        visible.forEach(n => readSet.add(n.id));
+        saveReadNotifIds(readSet);
+        renderNotificationsUI();
+    }
+
+    function renderNotificationsUI() {
+        ensureNotifBell();
+        const badge = document.getElementById("notifBadge");
+        const btn = document.getElementById("openNotifBtn");
+        const pill = document.getElementById("notifUnreadPill");
+        const markAllBtn = document.getElementById("notifMarkAllBtn");
+        const body = document.getElementById("notifPanelBody");
+        const footer = document.getElementById("notifPanelFooter");
+        if (!badge || !body) return;
+
+        const visible = getVisibleNotifications();
+        const readSet = getReadNotifIds();
+        const unreadCount = visible.filter(n => !readSet.has(n.id)).length;
+
+        if (unreadCount > 0) {
+            badge.textContent = unreadCount > 9 ? "9+" : String(unreadCount);
+            badge.classList.remove("empty");
+            btn?.classList.add("has-unread");
+        } else {
+            badge.textContent = "0";
+            badge.classList.add("empty");
+            btn?.classList.remove("has-unread");
+        }
+
+        if (pill) {
+            pill.textContent = `${unreadCount} baru`;
+            pill.hidden = unreadCount === 0;
+        }
+        if (markAllBtn) {
+            markAllBtn.hidden = unreadCount === 0;
+        }
+
+        if (notifLoading && !visible.length) {
+            body.innerHTML = `<div class="notif-empty"><p>Memuat notifikasi...</p></div>`;
+        } else if (!visible.length) {
+            body.innerHTML = `
+                <div class="notif-empty">
+                    <div class="notif-empty-icon" aria-hidden="true">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                        </svg>
+                    </div>
+                    <strong>Belum ada notifikasi</strong>
+                    <p>Pengumuman promo, pembaruan fitur, dan informasi penting dari admin akan muncul di sini.</p>
+                </div>
+            `;
+        } else {
+            body.innerHTML = visible.map(n => {
+                const isUnread = !readSet.has(n.id);
+                const typeKey = NOTIF_TYPE_META[n.type] ? n.type : "info";
+                const meta = NOTIF_TYPE_META[typeKey];
+                const safeHref = sanitizeNotifLink(n.link_url);
+                const isExternal = /^https?:\/\//i.test(safeHref) && !safeHref.startsWith("https://ebookhub.my.id");
+                const linkLabel = (n.link_label || "").trim() || "Lihat Selengkapnya";
+                const safeMsg = escapeHtml(n.message).replace(/\n/g, "<br>");
+
+                return `
+                    <article class="notif-item ${isUnread ? "unread" : ""}" data-notif-id="${escapeHtml(n.id)}">
+                        <div class="notif-item-icon type-${typeKey}">${meta.icon}</div>
+                        <div class="notif-item-content">
+                            <div class="notif-item-top">
+                                <span class="notif-type-tag type-${typeKey}">${meta.label}</span>
+                                <span class="notif-time">${escapeHtml(formatNotifRelativeTime(n.created_at))}</span>
+                            </div>
+                            <h4 class="notif-item-title">${escapeHtml(n.title)}</h4>
+                            <p class="notif-item-msg">${safeMsg}</p>
+                            ${safeHref ? `
+                                <a href="${escapeHtml(safeHref)}" class="notif-item-link" data-notif-link="${escapeHtml(n.id)}" ${isExternal ? 'target="_blank" rel="noopener noreferrer"' : ""}>
+                                    ${escapeHtml(linkLabel)} &rarr;
+                                </a>
+                            ` : ""}
+                        </div>
+                        ${isUnread ? `<span class="notif-unread-dot" aria-label="Belum dibaca"></span>` : ""}
+                    </article>
+                `;
+            }).join("");
+
+            body.querySelectorAll("[data-notif-id]").forEach(el => {
+                el.addEventListener("click", () => {
+                    markNotificationRead(el.dataset.notifId);
+                });
+            });
+        }
+
+        if (footer) {
+            const user = getCurrentUser();
+            if (user?.role === "admin") {
+                footer.hidden = false;
+                footer.innerHTML = `<a href="admin.html?tab=notifications" class="notif-admin-link">Kelola Notifikasi di Dashboard Admin &rarr;</a>`;
+            } else {
+                footer.hidden = true;
+                footer.innerHTML = "";
+            }
+        }
+    }
+
+    async function fetchNotifications() {
+        ensureNotifBell();
+        if (!window.sb) {
+            renderNotificationsUI();
+            return [];
+        }
+        notifLoading = true;
+        try {
+            const { data, error } = await window.sb
+                .from("notifications")
+                .select("id, title, message, type, target_audience, link_url, link_label, is_active, expires_at, created_at")
+                .eq("is_active", true)
+                .order("created_at", { ascending: false })
+                .limit(30);
+
+            if (!error && Array.isArray(data)) {
+                cachedNotifications = data;
+            }
+        } catch (_) {
+            // Abaikan error jika tabel belum dibuat di Supabase
+        } finally {
+            notifLoading = false;
+            renderNotificationsUI();
+        }
+        return cachedNotifications;
+    }
+
+    /* ----------------------------------------------------------------------
        Navbar Auth UI Sync
     ---------------------------------------------------------------------- */
     function renderAuthNav() {
+        ensureNotifBell();
         const container = document.getElementById("authNavArea");
         const user = getCurrentUser();
         const isVer = user && user.sellerVerification?.status === "verified";
@@ -1979,12 +2306,15 @@
                 });
             }
         }
+
+        renderNotificationsUI();
     }
 
     document.addEventListener("DOMContentLoaded", async () => {
         injectModals();
         bindGlobalEvents();
         renderAuthNav();
+        fetchNotifications();
 
         document.getElementById("mobMyOrdersBtn")?.addEventListener("click", e => {
             e.preventDefault();
@@ -2017,6 +2347,8 @@
         isVerifiedSeller,
         isAdmin,
         refreshProfile,
+        refreshNotifications: fetchNotifications,
+        openNotifPanel: () => toggleNotifPanel(true),
         openAuthModal,
         openSellerVerificationModal,
         openAccountModal,
