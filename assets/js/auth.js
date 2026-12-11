@@ -1917,6 +1917,7 @@
     let cachedNotifications = [];
     let notifPanelOpen = false;
     let notifLoading = false;
+    let selectedNotifId = null;
     const NOTIF_READ_STORAGE_KEY = "ebookhub_read_notifs_v1";
 
     const NOTIF_TYPE_META = {
@@ -2082,11 +2083,27 @@
         return wrap;
     }
 
+    function formatNotifFullDate(dateStr) {
+        if (!dateStr) return "";
+        const d = new Date(dateStr);
+        if (Number.isNaN(d.getTime())) return "";
+        return d.toLocaleString("id-ID", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+    }
+
     function toggleNotifPanel(open) {
         const panel = document.getElementById("notifPanel");
         const btn = document.getElementById("openNotifBtn");
         if (!panel || !btn) return;
         notifPanelOpen = Boolean(open);
+        if (!notifPanelOpen) {
+            selectedNotifId = null;
+        }
         panel.hidden = !notifPanelOpen;
         btn.setAttribute("aria-expanded", notifPanelOpen ? "true" : "false");
         btn.classList.toggle("active", notifPanelOpen);
@@ -2145,6 +2162,11 @@
             markAllBtn.hidden = unreadCount === 0;
         }
 
+        const selectedNotif = selectedNotifId ? visible.find(n => n.id === selectedNotifId) : null;
+        if (selectedNotifId && !selectedNotif) {
+            selectedNotifId = null;
+        }
+
         if (notifLoading && !visible.length) {
             body.innerHTML = `<div class="notif-empty"><p>Memuat notifikasi...</p></div>`;
         } else if (!visible.length) {
@@ -2160,18 +2182,53 @@
                     <p>Pengumuman promo, pembaruan fitur, dan informasi penting dari admin akan muncul di sini.</p>
                 </div>
             `;
+        } else if (selectedNotif) {
+            const typeKey = NOTIF_TYPE_META[selectedNotif.type] ? selectedNotif.type : "info";
+            const meta = NOTIF_TYPE_META[typeKey];
+            const safeHref = sanitizeNotifLink(selectedNotif.link_url);
+            const isExternal = /^https?:\/\//i.test(safeHref) && !safeHref.startsWith("https://ebookhub.my.id");
+            const linkLabel = (selectedNotif.link_label || "").trim() || "Lihat Selengkapnya";
+            const safeMsg = escapeHtml(selectedNotif.message).replace(/\n/g, "<br>");
+
+            body.innerHTML = `
+                <div class="notif-detail-view">
+                    <div class="notif-detail-nav">
+                        <button type="button" class="notif-back-btn" id="notifBackBtn">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="15 18 9 12 15 6"></polyline>
+                            </svg>
+                            <span>Kembali ke Daftar</span>
+                        </button>
+                    </div>
+                    <div class="notif-detail-card">
+                        <div class="notif-detail-meta">
+                            <span class="notif-type-tag type-${typeKey}">${meta.label}</span>
+                            <span class="notif-time">${escapeHtml(formatNotifFullDate(selectedNotif.created_at))}</span>
+                        </div>
+                        <h4 class="notif-detail-title">${escapeHtml(selectedNotif.title)}</h4>
+                        <div class="notif-detail-msg">${safeMsg}</div>
+                        ${safeHref ? `
+                            <a href="${escapeHtml(safeHref)}" class="btn btn-primary btn-sm notif-detail-cta" ${isExternal ? 'target="_blank" rel="noopener noreferrer"' : ""}>
+                                ${escapeHtml(linkLabel)} &rarr;
+                            </a>
+                        ` : ""}
+                    </div>
+                </div>
+            `;
+
+            body.querySelector("#notifBackBtn")?.addEventListener("click", e => {
+                e.stopPropagation();
+                selectedNotifId = null;
+                renderNotificationsUI();
+            });
         } else {
             body.innerHTML = visible.map(n => {
                 const isUnread = !readSet.has(n.id);
                 const typeKey = NOTIF_TYPE_META[n.type] ? n.type : "info";
                 const meta = NOTIF_TYPE_META[typeKey];
-                const safeHref = sanitizeNotifLink(n.link_url);
-                const isExternal = /^https?:\/\//i.test(safeHref) && !safeHref.startsWith("https://ebookhub.my.id");
-                const linkLabel = (n.link_label || "").trim() || "Lihat Selengkapnya";
-                const safeMsg = escapeHtml(n.message).replace(/\n/g, "<br>");
 
                 return `
-                    <article class="notif-item ${isUnread ? "unread" : ""}" data-notif-id="${escapeHtml(n.id)}">
+                    <button type="button" class="notif-item notif-item-compact ${isUnread ? "unread" : ""}" data-notif-id="${escapeHtml(n.id)}">
                         <div class="notif-item-icon type-${typeKey}">${meta.icon}</div>
                         <div class="notif-item-content">
                             <div class="notif-item-top">
@@ -2179,21 +2236,28 @@
                                 <span class="notif-time">${escapeHtml(formatNotifRelativeTime(n.created_at))}</span>
                             </div>
                             <h4 class="notif-item-title">${escapeHtml(n.title)}</h4>
-                            <p class="notif-item-msg">${safeMsg}</p>
-                            ${safeHref ? `
-                                <a href="${escapeHtml(safeHref)}" class="notif-item-link" data-notif-link="${escapeHtml(n.id)}" ${isExternal ? 'target="_blank" rel="noopener noreferrer"' : ""}>
-                                    ${escapeHtml(linkLabel)} &rarr;
-                                </a>
-                            ` : ""}
                         </div>
-                        ${isUnread ? `<span class="notif-unread-dot" aria-label="Belum dibaca"></span>` : ""}
-                    </article>
+                        <div class="notif-item-right" aria-hidden="true">
+                            ${isUnread ? `<span class="notif-unread-dot" aria-label="Belum dibaca"></span>` : ""}
+                            <svg class="notif-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
+                        </div>
+                    </button>
                 `;
             }).join("");
 
             body.querySelectorAll("[data-notif-id]").forEach(el => {
-                el.addEventListener("click", () => {
-                    markNotificationRead(el.dataset.notifId);
+                el.addEventListener("click", e => {
+                    e.stopPropagation();
+                    const id = el.dataset.notifId;
+                    selectedNotifId = id;
+                    const readSetNow = getReadNotifIds();
+                    if (!readSetNow.has(id)) {
+                        readSetNow.add(id);
+                        saveReadNotifIds(readSetNow);
+                    }
+                    renderNotificationsUI();
                 });
             });
         }
