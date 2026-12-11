@@ -1,20 +1,39 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <!-- Google Analytics -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SY6HKRF447"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag("js", new Date());
-        gtag("config", "G-SY6HKRF447");
-    </script>
-
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://www.googletagmanager.com https://accounts.google.com https://app.sandbox.midtrans.com https://app.midtrans.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; frame-src 'self' https://accounts.google.com https://app.sandbox.midtrans.com https://app.midtrans.com; img-src 'self' data: blob: https://ktjzruzychqraqttcsbv.supabase.co https://*.googleusercontent.com https://www.google-analytics.com; connect-src 'self' https://ktjzruzychqraqttcsbv.supabase.co wss://ktjzruzychqraqttcsbv.supabase.co https://cdn.jsdelivr.net https://accounts.google.com https://www.google-analytics.com https://region1.google-analytics.com https://app.sandbox.midtrans.com https://app.midtrans.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+
+    <!-- Preconnect & Resource Hints -->
+    <link rel="preconnect" href="https://ktjzruzychqraqttcsbv.supabase.co" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" as="image" href="assets/images/banners/banner-1.webp" type="image/webp" fetchpriority="high">
+
+    <!-- Google Analytics (Deferred after load/idle to protect LCP) -->
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        window.addEventListener("load", function () {
+            var loadGa = function () {
+                var s = document.createElement("script");
+                s.async = true;
+                s.src = "https://www.googletagmanager.com/gtag/js?id=G-SY6HKRF447";
+                document.head.appendChild(s);
+                gtag("js", new Date());
+                gtag("config", "G-SY6HKRF447");
+            };
+            if ("requestIdleCallback" in window) {
+                requestIdleCallback(loadGa, { timeout: 2500 });
+            } else {
+                setTimeout(loadGa, 1200);
+            }
+        }, { once: true });
+    </script>
 
     <title>EbookHub — Marketplace E-Book, Template &amp; Produk Digital Indonesia</title>
     <meta name="description" content="Marketplace jual beli produk digital Indonesia. Temukan e-book, template Canva, e-course, dan worksheet dari penjual terverifikasi dengan akses file instan.">
@@ -37,7 +56,9 @@
     <link rel="icon" href="favicon.ico?v=2" sizes="any">
     <link rel="apple-touch-icon" href="favicon-180x180.png?v=2">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="assets/css/style.css?v=25">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap"></noscript>
+    <link rel="stylesheet" href="assets/css/style.css?v=26">
 </head>
 <body>
 
@@ -136,7 +157,7 @@
                     <div class="promo-carousel" id="promoBannerCarousel" aria-label="Sorotan Promo EbookHub">
                         <div class="promo-carousel-track" id="promoBannerTrack">
                             <a href="#katalog" class="promo-slide" data-banner-cat="Bisnis">
-                                <img src="assets/images/banners/banner-1.webp" alt="Koleksi E-Book Bisnis dan Panduan UMKM" loading="eager">
+                                <img src="assets/images/banners/banner-1.webp" alt="Koleksi E-Book Bisnis dan Panduan UMKM" width="1200" height="420" loading="eager" fetchpriority="high" decoding="async">
                                 <div class="promo-slide-overlay">
                                     <span class="promo-slide-badge">Bisnis &amp; UMKM</span>
                                     <strong>Panduan &amp; Template Keuangan Siap Pakai</strong>
@@ -144,7 +165,7 @@
                                 </div>
                             </a>
                             <a href="#katalog" class="promo-slide" data-banner-cat="Template Desain">
-                                <img src="assets/images/banners/banner-2.webp" alt="Template Desain dan Konten Siap Edit" loading="lazy">
+                                <img src="assets/images/banners/banner-2.webp" alt="Template Desain dan Konten Siap Edit" width="1200" height="420" loading="lazy" decoding="async">
                                 <div class="promo-slide-overlay">
                                     <span class="promo-slide-badge">Template Desain</span>
                                     <strong>Aset Kreatif &amp; Konten Siap Edit</strong>
@@ -152,7 +173,7 @@
                                 </div>
                             </a>
                             <a href="#katalog" class="promo-slide" data-banner-cat="Worksheet">
-                                <img src="assets/images/banners/banner-3.webp" alt="Worksheet dan E-Book Edukasi Anak" loading="lazy">
+                                <img src="assets/images/banners/banner-3.webp" alt="Worksheet dan E-Book Edukasi Anak" width="1200" height="420" loading="lazy" decoding="async">
                                 <div class="promo-slide-overlay">
                                     <span class="promo-slide-badge">Worksheet Edukasi</span>
                                     <strong>Lembar Aktivitas &amp; Belajar Anak</strong>
@@ -160,7 +181,7 @@
                                 </div>
                             </a>
                             <a href="#katalog" class="promo-slide" data-banner-cat="Programming &amp; AI">
-                                <img src="assets/images/banners/banner-4.webp" alt="E-Course, Programming, dan AI Starter Kit" loading="lazy">
+                                <img src="assets/images/banners/banner-4.webp" alt="E-Course, Programming, dan AI Starter Kit" width="1200" height="420" loading="lazy" decoding="async">
                                 <div class="promo-slide-overlay">
                                     <span class="promo-slide-badge">Programming &amp; AI</span>
                                     <strong>Kode, Prompt AI &amp; Modul E-Course</strong>
@@ -168,7 +189,7 @@
                                 </div>
                             </a>
                             <a href="seller.html" class="promo-slide" data-banner-action="sell">
-                                <img src="assets/images/banners/banner-5.webp" alt="Buka Toko Kreator Digital di EbookHub" loading="lazy">
+                                <img src="assets/images/banners/banner-5.webp" alt="Buka Toko Kreator Digital di EbookHub" width="1200" height="420" loading="lazy" decoding="async">
                                 <div class="promo-slide-overlay">
                                     <span class="promo-slide-badge">Gabung Kreator</span>
                                     <strong>Jual Karya Digitalmu di EbookHub</strong>
@@ -765,10 +786,10 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="assets/js/supabase-client.js?v=6"></script>
-    <script src="assets/js/data.js?v=11"></script>
-    <script src="assets/js/auth.js?v=20"></script>
-    <script src="assets/js/app.js?v=16"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script defer src="assets/js/supabase-client.js?v=6"></script>
+    <script defer src="assets/js/data.js?v=13"></script>
+    <script defer src="assets/js/auth.js?v=21"></script>
+    <script defer src="assets/js/app.js?v=17"></script>
 </body>
 </html>

@@ -1402,7 +1402,7 @@
                 contentHtml = wishProducts.map(p => `
                     <div class="account-list-item">
                         <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-                            <img class="account-prod-thumb" src="${escapeHtml(sanitizeUrl(p.image, true))}" alt="${escapeHtml(p.title)}" loading="lazy">
+                            <img class="account-prod-thumb" src="${escapeHtml(sanitizeUrl(p.image, true))}" alt="${escapeHtml(p.title)}" width="64" height="64" loading="lazy" decoding="async">
                             <div style="min-width:0;">
                                 <strong style="display:block;font-size:0.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.title)}</strong>
                                 <span style="font-size:0.8rem;color:var(--muted);">${escapeHtml(p.category)} · ${fmt(p.price)}</span>
@@ -1484,7 +1484,7 @@
                         : myProducts.map(p => `
                             <div class="account-list-item">
                                 <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-                                    <img class="account-prod-thumb" src="${escapeHtml(sanitizeUrl(p.image, true))}" alt="${escapeHtml(p.title)}" loading="lazy">
+                                    <img class="account-prod-thumb" src="${escapeHtml(sanitizeUrl(p.image, true))}" alt="${escapeHtml(p.title)}" width="64" height="64" loading="lazy" decoding="async">
                                     <div style="min-width:0;">
                                         <strong style="display:block;font-size:0.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.title)}</strong>
                                         <span style="font-size:0.8rem;color:var(--muted);">${escapeHtml(p.category)} · ${fmt(p.price)} · ${Number(p.sales || 0)} terjual</span>
@@ -2404,6 +2404,13 @@
             });
         }
     });
+
+    // Daftarkan Service Worker secara non-blocking setelah halaman selesai dimuat
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+        window.addEventListener("load", () => {
+            navigator.serviceWorker.register("sw.js").catch(() => {});
+        }, { once: true });
+    }
 
     window.EbookHubAuth = {
         getCurrentUser,

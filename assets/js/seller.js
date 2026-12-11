@@ -481,7 +481,7 @@
                         return `
                         <article class="seller-grid-card">
                             <div class="seller-grid-thumb" data-preview-prod="${p.id}">
-                                <img src="${esc(safeUrl(p.image, true))}" alt="${esc(p.title)}" loading="lazy">
+                                <img src="${esc(safeUrl(p.image, true))}" alt="${esc(p.title)}" width="400" height="400" loading="lazy" decoding="async">
                                 <span class="badge-cat seller-grid-cat">${esc(p.category)}</span>
                                 ${photoCount > 1 ? `<span class="seller-photo-count">${photoCount} foto</span>` : ""}
                             </div>
@@ -531,7 +531,7 @@
                             <article class="seller-product-row">
                                 <div class="seller-prod-main">
                                     <div class="seller-prod-thumb" data-preview-prod="${p.id}">
-                                        <img src="${esc(safeUrl(p.image, true))}" alt="${esc(p.title)}" loading="lazy">
+                                        <img src="${esc(safeUrl(p.image, true))}" alt="${esc(p.title)}" width="400" height="400" loading="lazy" decoding="async">
                                         ${photoCount > 1 ? `<span class="seller-photo-count">${photoCount}</span>` : ""}
                                     </div>
                                     <div class="seller-prod-info">

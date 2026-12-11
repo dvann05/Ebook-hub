@@ -2,8 +2,46 @@
    EbookHub Marketplace — Katalog Produk Digital (Supabase)
    ========================================================================== */
 
+const CATALOG_CACHE_KEY = "eh_catalog_cache_v1";
+const CATALOG_CACHE_MAX_AGE_MS = 30 * 60 * 1000; // 30 menit stale window
+
 let PRODUCTS_CACHE = [];
 let PRODUCTS_LOADED = false;
+let PRODUCTS_FINGERPRINT = "";
+
+function computeProductsFingerprint(list) {
+    if (!Array.isArray(list)) return "";
+    return list.map(p => `${p.id}|${p.price}|${p.originalPrice}|${p.sales}|${p.rating}|${p.title}|${p.image}|${(p.description || "").length}`).join(";");
+}
+
+function hydrateProductsFromLocalCache() {
+    try {
+        const raw = localStorage.getItem(CATALOG_CACHE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.items) || !parsed.items.length) return false;
+        if (Date.now() - Number(parsed.ts || 0) > CATALOG_CACHE_MAX_AGE_MS) return false;
+        PRODUCTS_CACHE = parsed.items;
+        PRODUCTS_LOADED = true;
+        PRODUCTS_FINGERPRINT = computeProductsFingerprint(PRODUCTS_CACHE);
+        return true;
+    } catch (_) {
+        return false;
+    }
+}
+
+function saveProductsToLocalCache(items) {
+    try {
+        if (!Array.isArray(items)) return;
+        const payload = JSON.stringify({ ts: Date.now(), items });
+        if (payload.length <= 450000) {
+            localStorage.setItem(CATALOG_CACHE_KEY, payload);
+        }
+    } catch (_) {}
+}
+
+// Hydrate cache secara sinkron agar katalog langsung tampil instan (~0 ms) pada kunjungan ulang
+hydrateProductsFromLocalCache();
 
 function mapDbProduct(row) {
     return {
@@ -57,9 +95,19 @@ async function fetchProductsFromSupabase() {
         return PRODUCTS_CACHE;
     }
 
-    PRODUCTS_CACHE = (data || []).map(mapDbProduct);
+    const nextProducts = (data || []).map(mapDbProduct);
+    const nextFingerprint = computeProductsFingerprint(nextProducts);
+    const hadLoadedBefore = PRODUCTS_LOADED;
+    const hasChanged = !hadLoadedBefore || nextFingerprint !== PRODUCTS_FINGERPRINT;
+
+    PRODUCTS_CACHE = nextProducts;
     PRODUCTS_LOADED = true;
-    window.dispatchEvent(new CustomEvent("ebookhub:productschange", { detail: PRODUCTS_CACHE }));
+    PRODUCTS_FINGERPRINT = nextFingerprint;
+    saveProductsToLocalCache(PRODUCTS_CACHE);
+
+    if (hasChanged) {
+        window.dispatchEvent(new CustomEvent("ebookhub:productschange", { detail: PRODUCTS_CACHE }));
+    }
     return PRODUCTS_CACHE;
 }
 
@@ -190,7 +238,7 @@ async function compressImageToSquareWebp(file, maxSize = 800, quality = 0.84) {
 
 async function uploadCoverToSupabase(file, userId) {
     if (!window.sb || !file) return null;
-    const optimized = await compressImageToSquareWebp(file, 800, 0.84);
+    const optimized = await compressImageToSquareWebp(file, 800, 0.80);
     const ext = optimized.type === "image/webp" ? "webp" : "jpg";
     const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const { error } = await window.sb.storage

@@ -1106,3 +1106,13 @@ create policy "Admin can delete notifications"
 
 grant select on public.notifications to anon, authenticated;
 grant insert, update, delete on public.notifications to authenticated;
+
+-- ==========================================================================
+-- 13. INDEX PERFORMA QUERY (CATALOG, TOKO, PESANAN, PAYOUT)
+-- ==========================================================================
+create index if not exists idx_products_created_at_desc on public.products (created_at desc);
+create index if not exists idx_products_seller_id on public.products (seller_id);
+create index if not exists idx_products_category_created on public.products (category, created_at desc);
+create index if not exists idx_orders_user_created on public.orders (user_id, created_at desc);
+create index if not exists idx_orders_status_created on public.orders (status, created_at desc);
+create index if not exists idx_payout_requests_status_created on public.payout_requests (status, created_at desc);

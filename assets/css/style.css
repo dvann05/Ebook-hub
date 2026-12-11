@@ -1,9 +1,8 @@
 /* ==========================================================================
    EbookHub — Marketplace Produk Digital Indonesia
    Editorial Paper & Ink Design System (Newsreader + DM Sans)
+   Fonts dimuat non-blocking melalui <link> + preconnect di HTML <head>
    ========================================================================== */
-
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap');
 
 :root {
     /* Surfaces */
@@ -5903,4 +5902,13 @@ textarea.form-control {
         width: auto;
         max-width: none;
     }
+}
+
+/* ==========================================================================
+   Rendering Performance (Off-screen Paint Deferral)
+   ========================================================================== */
+.faq-section,
+.footer {
+    content-visibility: auto;
+    contain-intrinsic-size: 1px 600px;
 }

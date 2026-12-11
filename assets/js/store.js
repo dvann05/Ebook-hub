@@ -211,7 +211,7 @@
                             <article class="product-card">
                                 <div class="product-thumb">
                                     <a href="${esc(seoHref)}" style="display:block;width:100%;height:100%;">
-                                        <img src="${esc(safeUrl(p.image, true))}" alt="${esc(p.title)}" loading="lazy">
+                                        <img src="${esc(safeUrl(p.image, true))}" alt="${esc(p.title)}" width="400" height="400" loading="lazy" decoding="async">
                                     </a>
                                     <div class="product-badges">
                                         <span class="badge-cat">${esc(p.category)}</span>

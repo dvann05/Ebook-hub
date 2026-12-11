@@ -436,7 +436,7 @@
                 : adminData.products.map(p => `
                     <div class="account-list-item">
                         <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-                            <img class="account-prod-thumb" src="${esc(safeUrl(p.image, true))}" alt="${esc(p.title)}" loading="lazy">
+                            <img class="account-prod-thumb" src="${esc(safeUrl(p.image, true))}" alt="${esc(p.title)}" width="64" height="64" loading="lazy" decoding="async">
                             <div style="min-width:0;">
                                 <strong style="display:block;font-size:0.92rem;">${esc(p.title)}</strong>
                                 <span style="font-size:0.8rem;color:var(--muted);">${esc(p.seller)} · ${esc(p.category)} · ${fmt(p.price)} · ${Number(p.sales || 0)} terjual</span>
