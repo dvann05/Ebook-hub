@@ -46,10 +46,48 @@
     <!-- Open Graph -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="EbookHub">
+    <meta property="og:locale" content="id_ID">
     <meta property="og:title" content="EbookHub — Marketplace Produk Digital Indonesia">
     <meta property="og:description" content="Beli dan jual e-book, template desain, e-course, serta worksheet dari kreator terverifikasi.">
     <meta property="og:url" content="https://ebookhub.my.id/">
     <meta property="og:image" content="https://ebookhub.my.id/assets/images/og-image.jpg">
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="EbookHub — Marketplace Produk Digital Indonesia">
+    <meta name="twitter:description" content="Beli dan jual e-book, template desain, e-course, serta worksheet dari kreator terverifikasi.">
+    <meta name="twitter:image" content="https://ebookhub.my.id/assets/images/og-image.jpg">
+
+    <!-- Structured Data (Organization & WebSite) -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "Organization",
+                "@id": "https://ebookhub.my.id/#organization",
+                "name": "EbookHub",
+                "url": "https://ebookhub.my.id/",
+                "logo": {
+                    "@type": "ImageObject",
+                    "url": "https://ebookhub.my.id/favicon-180x180.png"
+                },
+                "email": "support.ebookhub@gmail.com",
+                "description": "Marketplace jual beli produk digital Indonesia: e-book, template desain, e-course, dan worksheet dari kreator terverifikasi."
+            },
+            {
+                "@type": "WebSite",
+                "@id": "https://ebookhub.my.id/#website",
+                "url": "https://ebookhub.my.id/",
+                "name": "EbookHub",
+                "inLanguage": "id-ID",
+                "publisher": {
+                    "@id": "https://ebookhub.my.id/#organization"
+                }
+            }
+        ]
+    }
+    </script>
 
     <meta name="theme-color" content="#faf8f5">
     <link rel="icon" type="image/svg+xml" href="assets/images/logo/logo.svg">
@@ -58,7 +96,7 @@
     <link rel="manifest" href="site.webmanifest">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap"></noscript>
-    <link rel="stylesheet" href="assets/css/style.css?v=26">
+    <link rel="stylesheet" href="assets/css/style.min.css?v=27">
 </head>
 <body>
 
@@ -121,7 +159,7 @@
             </div>
             <div id="mobileAuthArea"></div>
             <nav class="mobile-drawer-nav">
-                <a href="https://ebookhub.my.id" class="mob-link">Beranda</a>
+                <a href="https://ebookhub.my.id/" class="mob-link">Beranda</a>
                 <a href="#katalog" class="mob-link">Katalog Produk</a>
                 <a href="#pesanan-saya" class="mob-link" id="mobMyOrdersBtn">Pesanan Saya</a>
                 <a href="#jual-produk" class="mob-link">Jual Produk Digital</a>
