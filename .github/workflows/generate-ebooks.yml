@@ -2,8 +2,15 @@ name: Generate Ebook Pages
 
 on:
   push:
+    branches:
+      - main
     paths:
       - "assets/js/data.js"
+  workflow_dispatch:
+
+concurrency:
+  group: auto-commit-main
+  cancel-in-progress: false
 
 jobs:
   generate:
@@ -16,6 +23,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
       - name: Setup Node.js
