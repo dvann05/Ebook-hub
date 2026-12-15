@@ -104,7 +104,7 @@
             window.sb.from("notifications").select("*").order("created_at", { ascending: false }).limit(50),
             window.sb.from("coupons").select("*").order("created_at", { ascending: false }),
             window.sb.from("orders").select("*").order("created_at", { ascending: false }).limit(100),
-            window.sb.from("products").select("id, title, category, price, sales, seller, seller_email, image, created_at").order("created_at", { ascending: false })
+            window.sb.from("products").select("id, title, category, price, sales, seller, image, created_at").order("created_at", { ascending: false })
         ]);
 
         adminData = {
@@ -138,10 +138,9 @@
 
         if (user.role !== "admin") {
             root.innerHTML = `
-                <div class="seller-empty-products" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);max-width:640px;margin:0 auto;">
-                    <h3>Akses Khusus Admin</h3>
-                    <p style="margin-bottom:12px;">Akun <strong>${esc(user.email)}</strong> saat ini memiliki role <code>user</code>. Untuk mengaktifkan akses admin, jalankan perintah berikut di <strong>Supabase Dashboard &rarr; SQL Editor</strong>:</p>
-                    <pre class="admin-sql-snippet">update public.profiles set role = 'admin' where email = '${esc(user.email)}';</pre>
+                <div class="seller-empty-products" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);max-width:520px;margin:0 auto;">
+                    <h3>Akses Ditolak</h3>
+                    <p style="margin-bottom:14px;">Halaman ini khusus untuk administrator EbookHub. Akun <strong>${esc(user.email)}</strong> tidak memiliki izin untuk mengakses panel ini.</p>
                     <div style="margin-top:14px;">
                         <a href="index.html" class="btn btn-secondary btn-sm">Kembali ke Beranda</a>
                     </div>

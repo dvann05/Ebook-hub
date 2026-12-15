@@ -105,7 +105,7 @@
         if (!product) return;
 
         const user = window.EbookHubAuth?.getCurrentUser();
-        if (user && product.sellerEmail && product.sellerEmail.toLowerCase() === user.email.toLowerCase()) {
+        if (user && (product.sellerId === user.id || (product.sellerEmail && product.sellerEmail.toLowerCase() === user.email.toLowerCase()))) {
             window.EbookHubAuth?.showToast("Ini adalah produk dari toko Anda sendiri.", "info");
             return;
         }
@@ -181,7 +181,7 @@
     function buildProductCardHtml(p, ctx) {
         const { esc, verSvg, user, ownedIds, wishlistIds } = ctx;
         const disc = getDiscountPercent(p.price, p.originalPrice);
-        const isOwnProduct = user && p.sellerEmail && p.sellerEmail.toLowerCase() === user.email.toLowerCase();
+        const isOwnProduct = user && (p.sellerId === user.id || (p.sellerEmail && p.sellerEmail.toLowerCase() === user.email.toLowerCase()));
         const isOwned = ownedIds.has(String(p.id));
         const isWished = wishlistIds && wishlistIds.has(String(p.id));
         const ownedLink = isOwned ? window.EbookHubAuth?.getOwnedProductLink(p.id) : null;
@@ -530,7 +530,7 @@
         const verSvg = window.EbookHubAuth?.VERIFIED_ICON_SVG || "";
         const disc = getDiscountPercent(p.price, p.originalPrice);
         const user = window.EbookHubAuth?.getCurrentUser();
-        const isOwn = user && p.sellerEmail && p.sellerEmail.toLowerCase() === user.email.toLowerCase();
+        const isOwn = user && (p.sellerId === user.id || (p.sellerEmail && p.sellerEmail.toLowerCase() === user.email.toLowerCase()));
         const isOwned = window.EbookHubAuth?.getOwnedProductIds().has(String(p.id));
         const ownedLink = isOwned ? window.EbookHubAuth?.getOwnedProductLink(p.id) : null;
 

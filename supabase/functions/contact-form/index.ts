@@ -1,10 +1,28 @@
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-function jsonRes(body: unknown, status = 200) {
+const ALLOWED_ORIGINS = new Set([
+  "https://ebookhub.my.id",
+  "https://www.ebookhub.my.id",
+  "http://localhost:3000",
+  "http://localhost:5500",
+  "http://127.0.0.1:5500",
+]);
+
+const RATE_LIMIT_MAX = 5;
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+
+function getCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin") || "";
+  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : "https://ebookhub.my.id";
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+
+function jsonRes(body: unknown, status = 200, corsHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -20,28 +38,97 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#39;");
 }
 
+async function sha256Hex(input: string): Promise<string> {
+  const data = new TextEncoder().encode(input);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function getClientIp(req: Request): string {
+  const cfIp = req.headers.get("cf-connecting-ip");
+  if (cfIp) return cfIp.trim();
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) return xff.split(",")[0].trim();
+  return req.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
 Deno.serve(async (req: Request) => {
+  const corsHeaders = getCorsHeaders(req);
+  const respond = (body: unknown, status = 200) => jsonRes(body, status, corsHeaders);
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
   if (req.method !== "POST") {
-    return jsonRes({ error: "Method Not Allowed" }, 405);
+    return respond({ error: "Method Not Allowed" }, 405);
   }
 
   try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const resendApiKey = Deno.env.get("RESEND_API_KEY") ?? "";
     const fromEmail = Deno.env.get("OTP_FROM_EMAIL") ?? "EbookHub <noreply@ebookhub.my.id>";
     const supportEmail = Deno.env.get("SUPPORT_EMAIL") ?? "support.ebookhub@gmail.com";
 
     if (!resendApiKey) {
-      return jsonRes({ error: "RESEND_API_KEY belum dikonfigurasi di server." }, 500);
+      return respond({ error: "RESEND_API_KEY belum dikonfigurasi di server." }, 500);
     }
 
     const body = await req.json();
 
     // Honeypot anti-spam (field tersembunyi tidak boleh terisi)
     if (body.website && String(body.website).trim().length > 0) {
-      return jsonRes({ ok: true, message: "Pesan Anda telah diterima." });
+      return respond({ ok: true, message: "Pesan Anda telah diterima." });
+    }
+
+    // Server-side IP rate limiting (maks. 5 pesan per 15 menit per IP)
+    if (supabaseUrl && supabaseServiceKey) {
+      try {
+        const adminClient = createClient(supabaseUrl, supabaseServiceKey);
+        const clientIp = getClientIp(req);
+        const ipHash = await sha256Hex(`contact:${clientIp}`);
+        const now = Date.now();
+
+        const { data: rlRow, error: rlErr } = await adminClient
+          .from("contact_rate_limits")
+          .select("request_count, window_start")
+          .eq("ip_hash", ipHash)
+          .maybeSingle();
+
+        if (!rlErr) {
+          if (rlRow) {
+            const windowAge = now - new Date(rlRow.window_start).getTime();
+            if (windowAge < RATE_LIMIT_WINDOW_MS) {
+              if (Number(rlRow.request_count || 0) >= RATE_LIMIT_MAX) {
+                const retryMin = Math.max(1, Math.ceil((RATE_LIMIT_WINDOW_MS - windowAge) / 60000));
+                return respond(
+                  { error: `Terlalu banyak pesan dikirim. Silakan coba lagi dalam ${retryMin} menit.` },
+                  429
+                );
+              }
+              await adminClient
+                .from("contact_rate_limits")
+                .update({ request_count: Number(rlRow.request_count || 0) + 1 })
+                .eq("ip_hash", ipHash);
+            } else {
+              await adminClient
+                .from("contact_rate_limits")
+                .update({ request_count: 1, window_start: new Date(now).toISOString() })
+                .eq("ip_hash", ipHash);
+            }
+          } else {
+            await adminClient.from("contact_rate_limits").insert({
+              ip_hash: ipHash,
+              request_count: 1,
+              window_start: new Date(now).toISOString(),
+            });
+          }
+        }
+      } catch {
+        // Fallback aman jika tabel contact_rate_limits belum dijalankan
+      }
     }
 
     const name = String(body.name || "").trim();
@@ -50,13 +137,13 @@ Deno.serve(async (req: Request) => {
     const message = String(body.message || "").trim();
 
     if (name.length < 2 || name.length > 120) {
-      return jsonRes({ error: "Nama lengkap minimal 2 karakter." }, 400);
+      return respond({ error: "Nama lengkap minimal 2 karakter." }, 400);
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return jsonRes({ error: "Masukkan alamat email yang valid." }, 400);
+      return respond({ error: "Masukkan alamat email yang valid." }, 400);
     }
     if (message.length < 10 || message.length > 3000) {
-      return jsonRes({ error: "Pesan minimal 10 karakter dan maksimal 3000 karakter." }, 400);
+      return respond({ error: "Pesan minimal 10 karakter dan maksimal 3000 karakter." }, 400);
     }
 
     const safeName = escapeHtml(name);
@@ -116,18 +203,18 @@ Deno.serve(async (req: Request) => {
 
     const resendJson = await resendRes.json();
     if (!resendRes.ok) {
-      return jsonRes(
+      return respond(
         { error: resendJson?.message || "Gagal mengirim pesan melalui layanan email." },
         502
       );
     }
 
-    return jsonRes({
+    return respond({
       ok: true,
       message: "Pesan Anda berhasil dikirim. Tim EbookHub akan membalas melalui email.",
     });
   } catch (err) {
-    return jsonRes(
+    return respond(
       { error: err instanceof Error ? err.message : "Terjadi kesalahan saat mengirim pesan." },
       500
     );

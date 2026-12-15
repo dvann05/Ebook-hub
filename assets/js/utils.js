@@ -49,7 +49,30 @@ function formatRating(rating) {
    CREATE EBOOK CARD
 =========================== */
 
+function escapeHtmlUtil(str) {
+    return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+function sanitizeUrlUtil(url) {
+    const raw = String(url || "").trim();
+    if (!raw) return "#";
+    if (/^(https?:\/\/|assets\/|\.\.\/assets\/|ebook\/)/i.test(raw) && !raw.includes("..//")) {
+        return raw;
+    }
+    return "#";
+}
+
 function createEbookCard(book) {
+    const safeTitle = escapeHtmlUtil(book.title);
+    const safeCategory = escapeHtmlUtil(book.category);
+    const safeDesc = escapeHtmlUtil(book.description || "Temukan ebook berkualitas untuk meningkatkan pengetahuan dan keterampilan Anda.");
+    const safeImg = escapeHtmlUtil(sanitizeUrlUtil(asset(book.image)));
+    const safeSlug = encodeURIComponent(String(book.slug || ""));
 
     return `
 
@@ -58,14 +81,14 @@ function createEbookCard(book) {
         <div class="ebook-cover">
 
             <img
-                src="${asset(book.image)}"
-                alt="${book.title}"
+                src="${safeImg}"
+                alt="${safeTitle}"
                 loading="lazy"
             >
 
             <span class="category-badge">
 
-                ${book.category}
+                ${safeCategory}
 
             </span>
 
@@ -73,9 +96,9 @@ function createEbookCard(book) {
 
         <div class="ebook-body">
 
-            <h3>${book.title}</h3>
+            <h3>${safeTitle}</h3>
 
-            <p>${book.description || "Temukan ebook berkualitas untuk meningkatkan pengetahuan dan keterampilan Anda."}</p>
+            <p>${safeDesc}</p>
 
             <div class="ebook-info">
 
@@ -86,7 +109,7 @@ function createEbookCard(book) {
             </div>
 
             <a
-    href="${pageUrl(book.slug)}"
+    href="${escapeHtmlUtil(pageUrl(safeSlug))}"
     class="ebook-btn"
 >
     Lihat Detail

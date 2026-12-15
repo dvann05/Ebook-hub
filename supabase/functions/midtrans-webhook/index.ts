@@ -152,13 +152,24 @@ Deno.serve(async (req: Request) => {
       updateFields.paid_at = new Date().toISOString();
     }
 
-    const { error: updateErr } = await adminClient
+    const updateQuery = adminClient
       .from("orders")
       .update(updateFields)
       .eq("id", orderId);
 
+    const { data: updatedRows, error: updateErr } = newStatus === "paid"
+      ? await updateQuery.neq("status", "paid").select("id")
+      : await updateQuery.select("id");
+
     if (updateErr) {
       throw new Error(updateErr.message);
+    }
+
+    if (newStatus === "paid" && (!updatedRows || updatedRows.length === 0)) {
+      return new Response(JSON.stringify({ ok: true, status: "paid", idempotent: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     if (newStatus === "paid") {
@@ -191,16 +202,21 @@ Deno.serve(async (req: Request) => {
       }
 
       if (order.coupon_code) {
-        const { data: coupon } = await adminClient
-          .from("coupons")
-          .select("used_count")
-          .eq("code", order.coupon_code)
-          .maybeSingle();
-        if (coupon) {
-          await adminClient
+        const { error: consumeErr } = await adminClient.rpc("consume_coupon", {
+          p_code: order.coupon_code,
+        });
+        if (consumeErr) {
+          const { data: coupon } = await adminClient
             .from("coupons")
-            .update({ used_count: Number(coupon.used_count || 0) + 1 })
-            .eq("code", order.coupon_code);
+            .select("used_count")
+            .eq("code", order.coupon_code)
+            .maybeSingle();
+          if (coupon) {
+            await adminClient
+              .from("coupons")
+              .update({ used_count: Number(coupon.used_count || 0) + 1 })
+              .eq("code", order.coupon_code);
+          }
         }
       }
 

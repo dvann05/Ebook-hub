@@ -1,10 +1,23 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const ALLOWED_ORIGINS = new Set([
+  "https://ebookhub.my.id",
+  "https://www.ebookhub.my.id",
+  "http://localhost:3000",
+  "http://localhost:5500",
+  "http://127.0.0.1:5500",
+]);
+
+function getCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin") || "";
+  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : "https://ebookhub.my.id";
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
 
 function calculateMidtransFee(amount: number, paymentMethod: string): number {
   if (amount <= 0) return 0;
@@ -31,6 +44,7 @@ function mapEnabledPayments(paymentMethod: string): string[] | undefined {
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = getCorsHeaders(req);
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -139,6 +153,37 @@ Deno.serve(async (req: Request) => {
     const orderId = `EH-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     if (grandTotal === 0) {
+      if (appliedCouponCode) {
+        const { data: consumed, error: consumeErr } = await adminClient.rpc("consume_coupon", {
+          p_code: appliedCouponCode,
+        });
+        if (!consumeErr && consumed === false) {
+          return new Response(
+            JSON.stringify({ error: "Kuota kode promo sudah habis atau tidak lagi aktif." }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        if (consumeErr) {
+          const { data: cRow } = await adminClient
+            .from("coupons")
+            .select("used_count, usage_limit")
+            .eq("code", appliedCouponCode)
+            .maybeSingle();
+          if (cRow) {
+            if (Number(cRow.usage_limit || 0) > 0 && Number(cRow.used_count || 0) >= Number(cRow.usage_limit)) {
+              return new Response(
+                JSON.stringify({ error: "Kuota kode promo sudah habis." }),
+                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+              );
+            }
+            await adminClient
+              .from("coupons")
+              .update({ used_count: Number(cRow.used_count || 0) + 1 })
+              .eq("code", appliedCouponCode);
+          }
+        }
+      }
+
       const { error: insertErr } = await adminClient.from("orders").insert({
         id: orderId,
         user_id: user.id,
@@ -164,19 +209,6 @@ Deno.serve(async (req: Request) => {
           .from("products")
           .update({ sales: Number(p.sales || 0) + 1 })
           .eq("id", p.id);
-      }
-      if (appliedCouponCode) {
-        const { data: cRow } = await adminClient
-          .from("coupons")
-          .select("used_count")
-          .eq("code", appliedCouponCode)
-          .maybeSingle();
-        if (cRow) {
-          await adminClient
-            .from("coupons")
-            .update({ used_count: Number(cRow.used_count || 0) + 1 })
-            .eq("code", appliedCouponCode);
-        }
       }
 
       return new Response(

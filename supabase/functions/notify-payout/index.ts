@@ -1,12 +1,25 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const ALLOWED_ORIGINS = new Set([
+  "https://ebookhub.my.id",
+  "https://www.ebookhub.my.id",
+  "http://localhost:3000",
+  "http://localhost:5500",
+  "http://127.0.0.1:5500",
+]);
 
-function jsonRes(body: unknown, status = 200) {
+function getCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin") || "";
+  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : "https://ebookhub.my.id";
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+
+function jsonRes(body: unknown, status = 200, corsHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -27,11 +40,13 @@ function formatRupiah(amount: number): string {
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = getCorsHeaders(req);
+  const respond = (body: unknown, status = 200) => jsonRes(body, status, corsHeaders);
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
   if (req.method !== "POST") {
-    return jsonRes({ error: "Method Not Allowed" }, 405);
+    return respond({ error: "Method Not Allowed" }, 405);
   }
 
   try {
@@ -42,12 +57,12 @@ Deno.serve(async (req: Request) => {
     const fromEmail = Deno.env.get("OTP_FROM_EMAIL") ?? "EbookHub <noreply@ebookhub.my.id>";
 
     if (!resendApiKey) {
-      return jsonRes({ ok: false, skipped: true, reason: "RESEND_API_KEY belum diatur." });
+      return respond({ ok: false, skipped: true, reason: "RESEND_API_KEY belum diatur." });
     }
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
-      return jsonRes({ error: "Autentikasi diperlukan." }, 401);
+      return respond({ error: "Autentikasi diperlukan." }, 401);
     }
 
     const userClient = createClient(supabaseUrl, supabaseAnonKey, {
@@ -55,7 +70,7 @@ Deno.serve(async (req: Request) => {
     });
     const { data: callerData, error: callerErr } = await userClient.auth.getUser();
     if (callerErr || !callerData?.user) {
-      return jsonRes({ error: "Sesi tidak valid." }, 401);
+      return respond({ error: "Sesi tidak valid." }, 401);
     }
 
     const adminClient = createClient(supabaseUrl, supabaseServiceKey);
@@ -68,13 +83,13 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
 
     if (callerProfile?.role !== "admin") {
-      return jsonRes({ error: "Akses ditolak. Khusus admin." }, 403);
+      return respond({ error: "Akses ditolak. Khusus admin." }, 403);
     }
 
     const body = await req.json();
     const payoutId = String(body.payout_id || "").trim();
     if (!payoutId) {
-      return jsonRes({ error: "payout_id wajib diisi." }, 400);
+      return respond({ error: "payout_id wajib diisi." }, 400);
     }
 
     const { data: payout, error: payoutErr } = await adminClient
@@ -84,13 +99,13 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
 
     if (payoutErr || !payout) {
-      return jsonRes({ error: "Data payout tidak ditemukan." }, 404);
+      return respond({ error: "Data payout tidak ditemukan." }, 404);
     }
 
     const { data: sellerAuth } = await adminClient.auth.admin.getUserById(payout.seller_id);
     const sellerEmail = sellerAuth?.user?.email;
     if (!sellerEmail) {
-      return jsonRes({ ok: false, skipped: true, reason: "Email penjual tidak ditemukan." });
+      return respond({ ok: false, skipped: true, reason: "Email penjual tidak ditemukan." });
     }
 
     const { data: sellerProf } = await adminClient
@@ -158,12 +173,12 @@ Deno.serve(async (req: Request) => {
 
     if (!resendRes.ok) {
       const errJson = await resendRes.json().catch(() => ({}));
-      return jsonRes({ ok: false, error: errJson?.message || "Resend error" }, 502);
+      return respond({ ok: false, error: errJson?.message || "Resend error" }, 502);
     }
 
-    return jsonRes({ ok: true, sent_to: sellerEmail });
+    return respond({ ok: true, sent_to: sellerEmail });
   } catch (err) {
-    return jsonRes(
+    return respond(
       { error: err instanceof Error ? err.message : "Gagal mengirim notifikasi payout." },
       500
     );

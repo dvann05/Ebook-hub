@@ -72,7 +72,7 @@ function mapDbProduct(row) {
     };
 }
 
-const PUBLIC_PRODUCT_COLUMNS = "id, slug, title, short_title, category, type, format, price, original_price, seller_id, seller, seller_email, seller_verified, pages, size, rating, sales, image, images, preview_url, description, published, created_at";
+const PUBLIC_PRODUCT_COLUMNS = "id, slug, title, short_title, category, type, format, price, original_price, seller_id, seller, seller_verified, pages, size, rating, sales, image, images, preview_url, description, published, created_at";
 
 async function fetchProductsFromSupabase() {
     if (!window.sb) return PRODUCTS_CACHE;
@@ -313,7 +313,7 @@ async function createProductInSupabase(payload, photoItems) {
     let { data, error } = await window.sb
         .from("products")
         .insert(rowWithImages)
-        .select()
+        .select(PUBLIC_PRODUCT_COLUMNS)
         .single();
 
     // Fallback jika kolom `images` atau `preview_url` belum ditambahkan ke tabel products
@@ -322,7 +322,7 @@ async function createProductInSupabase(payload, photoItems) {
         const retry = await window.sb
             .from("products")
             .insert(rowFallback)
-            .select()
+            .select(PUBLIC_PRODUCT_COLUMNS.replace("images, ", "").replace("preview_url, ", ""))
             .single();
         data = retry.data;
         error = retry.error;
@@ -333,7 +333,7 @@ async function createProductInSupabase(payload, photoItems) {
         const retryLegacy = await window.sb
             .from("products")
             .insert({ ...rowWithImages, drive: secretDriveUrl })
-            .select()
+            .select(PUBLIC_PRODUCT_COLUMNS)
             .single();
         data = retryLegacy.data;
         error = retryLegacy.error;
@@ -375,7 +375,7 @@ async function updateProductInSupabase(productId, payload, photoItems, userId) {
         .from("products")
         .update(rowWithImages)
         .eq("id", productId)
-        .select()
+        .select(PUBLIC_PRODUCT_COLUMNS)
         .single();
 
     if (error && /column .*(images|preview_url).* does not exist/i.test(error.message)) {
@@ -384,7 +384,7 @@ async function updateProductInSupabase(productId, payload, photoItems, userId) {
             .from("products")
             .update(rowFallback)
             .eq("id", productId)
-            .select()
+            .select(PUBLIC_PRODUCT_COLUMNS.replace("images, ", "").replace("preview_url, ", ""))
             .single();
         data = retry.data;
         error = retry.error;
@@ -395,7 +395,7 @@ async function updateProductInSupabase(productId, payload, photoItems, userId) {
             .from("products")
             .update({ ...rowWithImages, drive: secretDriveUrl })
             .eq("id", productId)
-            .select()
+            .select(PUBLIC_PRODUCT_COLUMNS)
             .single();
         data = retryLegacy.data;
         error = retryLegacy.error;

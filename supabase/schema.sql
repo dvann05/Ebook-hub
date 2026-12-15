@@ -91,7 +91,7 @@ security definer
 set search_path = public
 as $$
 begin
-    if current_setting('request.jwt.claim.role', true) = 'authenticated' then
+    if coalesce(auth.role(), '') = 'authenticated' or (coalesce(auth.role(), '') <> 'service_role' and auth.uid() is not null) then
         if new.role is distinct from old.role then
             raise exception 'Perubahan role hanya diizinkan melalui Supabase SQL Editor.';
         end if;
@@ -216,7 +216,7 @@ begin
     if current_setting('app.bypass_product_integrity', true) = 'on' then
         return new;
     end if;
-    if current_setting('request.jwt.claim.role', true) = 'authenticated' then
+    if coalesce(auth.role(), '') = 'authenticated' or (coalesce(auth.role(), '') <> 'service_role' and auth.uid() is not null) then
         if tg_op = 'INSERT' then
             new.sales := 0;
             new.rating := 5.0;
@@ -266,6 +266,15 @@ drop policy if exists "Sellers can delete own products" on public.products;
 create policy "Sellers can delete own products"
     on public.products for delete
     using (auth.uid() = seller_id or public.is_admin());
+
+-- Sembunyikan kolom sensitif (seller_email, drive) dari pembacaan publik REST API
+revoke select on public.products from anon, authenticated;
+grant select (
+    id, slug, title, short_title, category, type, format,
+    price, original_price, seller_id, seller, seller_verified,
+    pages, size, rating, sales, image, images, preview_url,
+    description, published, created_at
+) on public.products to anon, authenticated;
 
 -- 3. Tabel Pesanan / Pembelian (Siap Midtrans Snap & Webhook)
 create table if not exists public.orders (
@@ -322,7 +331,7 @@ begin
     if current_setting('app.bypass_order_status', true) = 'on' then
         return new;
     end if;
-    if current_setting('request.jwt.claim.role', true) = 'authenticated' and not public.is_admin() then
+    if (coalesce(auth.role(), '') = 'authenticated' or (coalesce(auth.role(), '') <> 'service_role' and auth.uid() is not null)) and not public.is_admin() then
         if tg_op = 'INSERT' and new.status <> 'pending' then
             raise exception 'Status pembayaran hanya dapat diverifikasi oleh server Midtrans.';
         elsif tg_op = 'UPDATE' and new.status is distinct from old.status then
@@ -726,6 +735,30 @@ $$;
 revoke all on function public.validate_coupon(text, integer) from public;
 grant execute on function public.validate_coupon(text, integer) to anon, authenticated;
 
+-- RPC Konsumsi Kupon Secara Atomik (Anti Race Condition Kuota — Khusus service_role / Edge Functions)
+create or replace function public.consume_coupon(p_code text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_updated integer := 0;
+begin
+    update public.coupons
+       set used_count = used_count + 1
+     where upper(code) = upper(trim(coalesce(p_code, '')))
+       and is_active = true
+       and (expires_at is null or expires_at >= now())
+       and (usage_limit = 0 or used_count < usage_limit);
+
+    get diagnostics v_updated = row_count;
+    return v_updated > 0;
+end;
+$$;
+
+revoke all on function public.consume_coupon(text) from public, anon, authenticated;
+
 -- ============================================================================
 -- 8. Tabel Penarikan Dana Penjual (Payouts) & RPC Saldo Penjual
 -- ============================================================================
@@ -1106,6 +1139,17 @@ create policy "Admin can delete notifications"
 
 grant select on public.notifications to anon, authenticated;
 grant insert, update, delete on public.notifications to authenticated;
+
+-- ============================================================================
+-- 12. Tabel Rate Limiting Form Hubungi Kami (Hanya diakses Edge Function service_role)
+-- ============================================================================
+create table if not exists public.contact_rate_limits (
+    ip_hash text primary key,
+    request_count integer not null default 1,
+    window_start timestamptz not null default now()
+);
+
+alter table public.contact_rate_limits enable row level security;
 
 -- ==========================================================================
 -- 13. INDEX PERFORMA QUERY (CATALOG, TOKO, PESANAN, PAYOUT)
