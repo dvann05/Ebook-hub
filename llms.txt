@@ -1,0 +1,22 @@
+# EbookHub
+
+> Marketplace jual beli produk digital Indonesia untuk e-book panduan praktis, template desain siap edit, modul e-course, dan worksheet edukasi dari kreator terverifikasi.
+
+## Ringkasan Platform
+- **Website resmi:** https://ebookhub.my.id/
+- **Bahasa & wilayah:** Indonesia (`id-ID`), mata uang Rupiah (IDR)
+- **Kategori utama:** Bisnis, Produktivitas, Worksheet, Template Desain, E-Course, Programming & AI
+- **Akses produk:** Instan 24 jam melalui menu Akun Saya -> Pembelian setelah pembayaran terverifikasi lunas
+- **Pembayaran:** Payment gateway resmi Midtrans (QRIS semua e-wallet & m-banking, GoPay, ShopeePay, dan Virtual Account BCA, Mandiri, BRI, BNI, Permata)
+- **Verifikasi penjual:** Wajib melengkapi profil toko, nomor WhatsApp aktif, rekening pencairan, serta verifikasi kode OTP 6 digit ke email
+- **Biaya platform & pencairan penjual:** Biaya layanan 5% per transaksi lunas (penjual menerima bersih 95%); minimal penarikan saldo Rp 25.000 ke rekening bank atau e-wallet terdaftar
+- **Garansi & pelaporan kendala:** Tautan rusak atau file tidak sesuai deskripsi dapat dilaporkan maksimal 3x24 jam sejak pembayaran lunas sesuai Kebijakan Refund & Hak Cipta
+- **Layanan pengguna:** support.ebookhub@gmail.com (Senin - Sabtu, 08.00 - 21.00 WIB)
+
+## Halaman Utama
+- [Beranda & Katalog Produk](https://ebookhub.my.id/): Etalase produk digital terverifikasi, filter kategori, pencarian, dan FAQ.
+- [Tentang Kami](https://ebookhub.my.id/about.html): Profil EbookHub, misi marketplace, dan jenis produk digital yang didukung.
+- [Hubungi Kami](https://ebookhub.my.id/contact.html): Formulir kontak resmi dan jam operasional layanan pengguna.
+- [Kebijakan Privasi](https://ebookhub.my.id/privacy.html): Tata kelola data pribadi mengacu UU PDP No. 27/2022.
+- [Syarat & Ketentuan](https://ebookhub.my.id/terms.html): Ketentuan pembeli, penjual terverifikasi, biaya platform 5%, dan pencairan dana.
+- [Kebijakan Refund & Hak Cipta](https://ebookhub.my.id/refund.html): Prosedur pengembalian dana dan pelaporan pelanggaran hak cipta (UU No. 28/2014).
