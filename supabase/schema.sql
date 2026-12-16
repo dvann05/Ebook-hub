@@ -62,13 +62,13 @@ alter table public.profiles enable row level security;
 drop policy if exists "Users can view own profile" on public.profiles;
 create policy "Users can view own profile"
     on public.profiles for select
-    using (auth.uid() = id or public.is_admin());
+    using ((select auth.uid()) = id or public.is_admin());
 
 drop policy if exists "Users can insert own profile" on public.profiles;
 create policy "Users can insert own profile"
     on public.profiles for insert
     with check (
-        auth.uid() = id
+        (select auth.uid()) = id
         and role = 'user'
         and seller_status in ('unverified', 'pending')
         and verified_at is null
@@ -77,8 +77,8 @@ create policy "Users can insert own profile"
 drop policy if exists "Users can update own profile" on public.profiles;
 create policy "Users can update own profile"
     on public.profiles for update
-    using (auth.uid() = id or public.is_admin())
-    with check (auth.uid() = id or public.is_admin());
+    using ((select auth.uid()) = id or public.is_admin())
+    with check ((select auth.uid()) = id or public.is_admin());
 
 -- Trigger Anti Privilege-Escalation:
 -- User biasa (authenticated) TIDAK BISA mengubah seller_status menjadi 'verified' atau mengubah role sendiri!
@@ -249,23 +249,23 @@ drop policy if exists "Verified sellers can insert products" on public.products;
 create policy "Verified sellers can insert products"
     on public.products for insert
     with check (
-        auth.uid() = seller_id
+        (select auth.uid()) = seller_id
         and exists (
             select 1 from public.profiles p
-            where p.id = auth.uid() and p.seller_status = 'verified'
+            where p.id = (select auth.uid()) and p.seller_status = 'verified'
         )
     );
 
 drop policy if exists "Sellers can update own products" on public.products;
 create policy "Sellers can update own products"
     on public.products for update
-    using (auth.uid() = seller_id)
-    with check (auth.uid() = seller_id);
+    using ((select auth.uid()) = seller_id)
+    with check ((select auth.uid()) = seller_id);
 
 drop policy if exists "Sellers can delete own products" on public.products;
 create policy "Sellers can delete own products"
     on public.products for delete
-    using (auth.uid() = seller_id or public.is_admin());
+    using ((select auth.uid()) = seller_id or public.is_admin());
 
 -- Sembunyikan kolom sensitif (seller_email, drive) dari pembacaan publik REST API
 revoke select on public.products from anon, authenticated;
@@ -385,7 +385,7 @@ alter table public.orders enable row level security;
 drop policy if exists "Users can view own orders" on public.orders;
 create policy "Users can view own orders"
     on public.orders for select
-    using (auth.uid() = user_id or public.is_admin());
+    using ((select auth.uid()) = user_id or public.is_admin());
 
 drop policy if exists "Users can create own orders" on public.orders;
 
@@ -424,12 +424,12 @@ drop policy if exists "Seller or buyer can view product file" on public.product_
 create policy "Seller or buyer can view product file"
     on public.product_files for select
     using (
-        auth.uid() = seller_id
+        (select auth.uid()) = seller_id
         or public.is_admin()
         or exists (
             select 1
             from public.orders o
-            where o.user_id = auth.uid()
+            where o.user_id = (select auth.uid())
               and o.status = 'paid'
               and exists (
                   select 1
@@ -443,27 +443,27 @@ drop policy if exists "Verified sellers can insert own product file" on public.p
 create policy "Verified sellers can insert own product file"
     on public.product_files for insert
     with check (
-        auth.uid() = seller_id
+        (select auth.uid()) = seller_id
         and exists (
             select 1 from public.products p
-            where p.id = product_files.product_id and p.seller_id = auth.uid()
+            where p.id = product_files.product_id and p.seller_id = (select auth.uid())
         )
         and exists (
             select 1 from public.profiles pr
-            where pr.id = auth.uid() and pr.seller_status = 'verified'
+            where pr.id = (select auth.uid()) and pr.seller_status = 'verified'
         )
     );
 
 drop policy if exists "Sellers can update own product file" on public.product_files;
 create policy "Sellers can update own product file"
     on public.product_files for update
-    using (auth.uid() = seller_id)
-    with check (auth.uid() = seller_id);
+    using ((select auth.uid()) = seller_id)
+    with check ((select auth.uid()) = seller_id);
 
 drop policy if exists "Sellers can delete own product file" on public.product_files;
 create policy "Sellers can delete own product file"
     on public.product_files for delete
-    using (auth.uid() = seller_id);
+    using ((select auth.uid()) = seller_id);
 
 -- 3C. Tabel Rating & Ulasan Pembeli Terverifikasi (Hanya Pembeli yang Sudah Membeli)
 create table if not exists public.product_reviews (
@@ -522,15 +522,15 @@ drop policy if exists "Verified buyers can insert product reviews" on public.pro
 create policy "Verified buyers can insert product reviews"
     on public.product_reviews for insert
     with check (
-        auth.uid() = user_id
+        (select auth.uid()) = user_id
         and not exists (
             select 1 from public.products p
-            where p.id = product_reviews.product_id and p.seller_id = auth.uid()
+            where p.id = product_reviews.product_id and p.seller_id = (select auth.uid())
         )
         and exists (
             select 1
             from public.orders o
-            where o.user_id = auth.uid()
+            where o.user_id = (select auth.uid())
               and o.status = 'paid'
               and exists (
                   select 1
@@ -543,13 +543,13 @@ create policy "Verified buyers can insert product reviews"
 drop policy if exists "Buyers can update own reviews" on public.product_reviews;
 create policy "Buyers can update own reviews"
     on public.product_reviews for update
-    using (auth.uid() = user_id)
-    with check (auth.uid() = user_id);
+    using ((select auth.uid()) = user_id)
+    with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Buyers can delete own reviews" on public.product_reviews;
 create policy "Buyers can delete own reviews"
     on public.product_reviews for delete
-    using (auth.uid() = user_id);
+    using ((select auth.uid()) = user_id);
 
 -- 4. Fungsi RPC untuk menambah jumlah terjual saat checkout berhasil
 create or replace function public.increment_product_sales(product_ids uuid[])
@@ -596,7 +596,7 @@ create policy "Authenticated users can upload product covers"
     with check (
         bucket_id = 'product-covers'
         and auth.role() = 'authenticated'
-        and (storage.foldername(name))[1] = auth.uid()::text
+        and (storage.foldername(name))[1] = (select auth.uid())::text
     );
 
 drop policy if exists "Users can update own product covers" on storage.objects;
@@ -604,7 +604,7 @@ create policy "Users can update own product covers"
     on storage.objects for update
     using (
         bucket_id = 'product-covers'
-        and (storage.foldername(name))[1] = auth.uid()::text
+        and (storage.foldername(name))[1] = (select auth.uid())::text
     );
 
 drop policy if exists "Users can delete own product covers" on storage.objects;
@@ -612,7 +612,7 @@ create policy "Users can delete own product covers"
     on storage.objects for delete
     using (
         bucket_id = 'product-covers'
-        and (storage.foldername(name))[1] = auth.uid()::text
+        and (storage.foldername(name))[1] = (select auth.uid())::text
     );
 
 
@@ -633,17 +633,17 @@ alter table public.wishlists enable row level security;
 drop policy if exists "Users can view own wishlists" on public.wishlists;
 create policy "Users can view own wishlists"
     on public.wishlists for select
-    using (auth.uid() = user_id);
+    using ((select auth.uid()) = user_id);
 
 drop policy if exists "Users can insert own wishlists" on public.wishlists;
 create policy "Users can insert own wishlists"
     on public.wishlists for insert
-    with check (auth.uid() = user_id);
+    with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users can delete own wishlists" on public.wishlists;
 create policy "Users can delete own wishlists"
     on public.wishlists for delete
-    using (auth.uid() = user_id);
+    using ((select auth.uid()) = user_id);
 
 -- ============================================================================
 -- 7. Tabel Kode Promo / Kupon Diskon & RPC Validasi
@@ -792,7 +792,7 @@ alter table public.payout_requests enable row level security;
 drop policy if exists "Sellers can view own payouts" on public.payout_requests;
 create policy "Sellers can view own payouts"
     on public.payout_requests for select
-    using (auth.uid() = seller_id or public.is_admin());
+    using ((select auth.uid()) = seller_id or public.is_admin());
 
 drop policy if exists "Admins can update payouts" on public.payout_requests;
 create policy "Admins can update payouts"

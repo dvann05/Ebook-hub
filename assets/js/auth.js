@@ -53,6 +53,9 @@
             el = document.createElement("div");
             el.id = "toastContainer";
             el.className = "toast-container";
+            el.setAttribute("role", "status");
+            el.setAttribute("aria-live", "polite");
+            el.setAttribute("aria-atomic", "false");
             document.body.appendChild(el);
         }
         return el;

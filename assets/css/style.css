@@ -6045,6 +6045,46 @@ textarea.form-control {
 }
 
 /* ==========================================================================
+   WEB INTERFACE GUIDELINES POLISH (Touch, Typography, Scroll, Containment)
+   ========================================================================== */
+a,
+button,
+.btn,
+.cat-pill,
+.icon-btn,
+.faq-filter-pill {
+    touch-action: manipulation;
+}
+
+section[id],
+[id="katalog"],
+[id="jual-produk"],
+[id="faq"] {
+    scroll-margin-top: calc(var(--nav-h) + 16px);
+}
+
+.modal-box,
+.cart-items,
+.mobile-drawer-panel {
+    overscroll-behavior: contain;
+}
+
+.hero h1,
+.seller-panel h2,
+.section-heading,
+.page-hero h1 {
+    text-wrap: balance;
+}
+
+.price-now,
+.price-old,
+.cart-price,
+.cart-total-row strong,
+.hero-meta-strip strong {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
    Rendering Performance (Off-screen Paint Deferral)
    ========================================================================== */
 .category-shelf {

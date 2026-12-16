@@ -5,9 +5,9 @@
    - Bypass penuh: API Supabase, Auth, Edge Functions, Midtrans, Analytics
    ========================================================================== */
 
-const STATIC_CACHE = "ebookhub-static-v30";
+const STATIC_CACHE = "ebookhub-static-v31";
 const MEDIA_CACHE = "ebookhub-media-v1";
-const PAGE_CACHE = "ebookhub-pages-v30";
+const PAGE_CACHE = "ebookhub-pages-v31";
 const MAX_MEDIA_ENTRIES = 80;
 
 const PRECACHE_URLS = [
