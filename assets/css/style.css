@@ -6047,10 +6047,16 @@ textarea.form-control {
 /* ==========================================================================
    Rendering Performance (Off-screen Paint Deferral)
    ========================================================================== */
+.category-shelf {
+    content-visibility: auto;
+    contain-intrinsic-size: 1px 360px;
+}
+
+.seller-section,
 .faq-section,
 .footer {
     content-visibility: auto;
-    contain-intrinsic-size: 1px 600px;
+    contain-intrinsic-size: 1px 540px;
 }
 
 /* ==========================================================================
