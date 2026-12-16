@@ -95,9 +95,15 @@
     function updateCartBadge() {
         const badge = document.getElementById("cartBadge");
         if (!badge) return;
+        const prev = Number(badge.textContent || "0");
         const count = getCart().length;
         badge.textContent = count;
         badge.classList.toggle("empty", count === 0);
+        if (count > 0 && count !== prev) {
+            badge.classList.remove("pop");
+            void badge.offsetWidth;
+            badge.classList.add("pop");
+        }
     }
 
     function addToCart(productId, openDrawer = false) {
@@ -494,6 +500,12 @@
         }
 
         grid.innerHTML = pageItems.map(p => buildProductCardHtml(p, ctx)).join("");
+        grid.querySelectorAll(".product-card").forEach((card, idx) => {
+            if (idx < 8) {
+                card.classList.add("eh-card-in");
+                card.style.animationDelay = `${Math.min(idx * 35, 245)}ms`;
+            }
+        });
         bindProductCardEvents(grid);
 
         // Load More (Muat Lebih Banyak)

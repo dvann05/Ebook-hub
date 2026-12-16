@@ -2405,6 +2405,54 @@
         }
     });
 
+    // UI Polish Universal: Navbar scroll elevation & subtle progressive scroll-reveal
+    function initUiPolish() {
+        const navbar = document.getElementById("navbar");
+        if (navbar) {
+            let ticking = false;
+            const syncNav = () => {
+                navbar.classList.toggle("scrolled", window.scrollY > 12);
+                ticking = false;
+            };
+            syncNav();
+            window.addEventListener("scroll", () => {
+                if (!ticking) {
+                    ticking = true;
+                    window.requestAnimationFrame(syncNav);
+                }
+            }, { passive: true });
+        }
+
+        const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduceMotion || !("IntersectionObserver" in window)) return;
+
+        const targets = document.querySelectorAll(".seller-panel, .faq-layout, .content-card, .about-cta-card, .contact-form-card, .legal-summary-box");
+        if (!targets.length) return;
+
+        const io = new IntersectionObserver((entries, observer) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add("eh-revealed");
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.08, rootMargin: "0px 0px -32px 0px" });
+
+        targets.forEach(el => {
+            const rect = el.getBoundingClientRect();
+            if (rect.top > window.innerHeight * 0.92) {
+                el.classList.add("eh-reveal-ready");
+                io.observe(el);
+            }
+        });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initUiPolish, { once: true });
+    } else {
+        initUiPolish();
+    }
+
     // Daftarkan Service Worker secara non-blocking setelah halaman selesai dimuat
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
         window.addEventListener("load", () => {
