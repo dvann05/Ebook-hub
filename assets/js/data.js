@@ -560,9 +560,9 @@ window.validateCouponInSupabase = validateCouponInSupabase;
 window.fetchPublicSellerProfile = fetchPublicSellerProfile;
 
 /* --------------------------------------------------------------------------
-   SEO Clean Product Share URLs (tanpa .html: /nama-toko/nama-produk-singkat)
+   SEO Clean Product Share URLs (tanpa .html: /produk/nama-produk-bersih/)
    -------------------------------------------------------------------------- */
-function slugifySeo(text, maxLen = 36) {
+function slugifySeo(text, maxLen = 60) {
     let s = String(text || "")
         .normalize("NFKD")
         .replace(/[\u0300-\u036f]/g, "")
@@ -585,15 +585,13 @@ function slugifySeo(text, maxLen = 36) {
 
 function getProductSeoPath(product, allProducts = PRODUCTS_CACHE) {
     if (!product) return "/";
-    const storeSlug = slugifySeo(product.seller || "toko", 24) || "toko";
-    let prodSlug = slugifySeo(product.title || product.slug || "produk", 36) || "produk";
+    let prodSlug = slugifySeo(product.title || product.slug || "produk", 60) || "produk";
 
     if (Array.isArray(allProducts) && allProducts.length > 1) {
         const hasCollision = allProducts.some(other => {
             if (!other || String(other.id) === String(product.id)) return false;
-            const oStore = slugifySeo(other.seller || "toko", 24) || "toko";
-            const oProd = slugifySeo(other.title || other.slug || "produk", 36) || "produk";
-            return oStore === storeSlug && oProd === prodSlug;
+            const oProd = slugifySeo(other.title || other.slug || "produk", 60) || "produk";
+            return oProd === prodSlug;
         });
         if (hasCollision) {
             const suffix = String(product.id || "").replace(/[^a-z0-9]/gi, "").slice(0, 4).toLowerCase();
@@ -601,7 +599,7 @@ function getProductSeoPath(product, allProducts = PRODUCTS_CACHE) {
         }
     }
 
-    return `/${storeSlug}/${prodSlug}`;
+    return `/produk/${prodSlug}/`;
 }
 
 function getProductShareUrl(product, allProducts = PRODUCTS_CACHE) {
@@ -616,11 +614,21 @@ function findProductBySeoPath(rawPath, allProducts = PRODUCTS_CACHE) {
     const clean = String(rawPath).trim().replace(/^\/+|\/+$/g, "").toLowerCase();
     if (!clean) return null;
 
-    const normalized = `/${clean}`;
-    const exact = allProducts.find(p => getProductSeoPath(p, allProducts) === normalized);
+    const normalizedSlash = `/${clean}/`;
+    const exact = allProducts.find(p => getProductSeoPath(p, allProducts) === normalizedSlash);
     if (exact) return exact;
 
     const parts = clean.split("/").filter(Boolean);
+    if (parts.length === 2 && parts[0] === "produk") {
+        const reqProd = parts[1];
+        const byProd = allProducts.find(p => {
+            const fullTitleSlug = slugifySeo(p.title || "", 120);
+            const rawSlug = String(p.slug || "").toLowerCase();
+            return slugifySeo(p.title || "", 60) === reqProd || fullTitleSlug === reqProd || rawSlug === reqProd;
+        });
+        if (byProd) return byProd;
+    }
+
     if (parts.length === 2) {
         const [reqStore, reqProd] = parts;
         const byStorePrefix = allProducts.find(p => {

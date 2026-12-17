@@ -1,9 +1,6 @@
 name: Generate Sitemap
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 concurrency:
@@ -26,16 +23,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
-      - name: Install Dependencies
-        run: npm install
-
-      - name: Generate Sitemap
+      - name: Generate Product Pages, Sitemap & llms.txt
         run: npm run generate-sitemap
 
-      - name: Commit Sitemap
+      - name: Commit Sitemap & SEO Files
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: "Auto update sitemap.xml"
-          file_pattern: sitemap.xml
+          commit_message: "chore(seo): update sitemap.xml, product pages, and llms.txt"
+          file_pattern: "produk sitemap.xml llms.txt"

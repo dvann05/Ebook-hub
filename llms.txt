@@ -1,6 +1,6 @@
 # EbookHub
 
-> Marketplace jual beli produk digital Indonesia untuk e-book panduan praktis, template desain siap edit, modul e-course, dan worksheet edukasi dari kreator terverifikasi.
+> Marketplace jual beli produk digital Indonesia untuk e-book panduan praktis, template desain & Excel/Notion siap edit, modul e-course, dan worksheet edukasi dari kreator terverifikasi.
 
 ## Ringkasan Platform
 - **Website resmi:** https://ebookhub.my.id/
@@ -12,11 +12,29 @@
 - **Biaya platform & pencairan penjual:** Biaya layanan 5% per transaksi lunas (penjual menerima bersih 95%); minimal penarikan saldo Rp 25.000 ke rekening bank atau e-wallet terdaftar
 - **Garansi & pelaporan kendala:** Tautan rusak atau file tidak sesuai deskripsi dapat dilaporkan maksimal 3x24 jam sejak pembayaran lunas sesuai Kebijakan Refund & Hak Cipta
 - **Layanan pengguna:** support.ebookhub@gmail.com (Senin - Sabtu, 08.00 - 21.00 WIB)
+- **Pembaruan katalog:** 2026-12-17 (10 produk aktif)
 
 ## Halaman Utama
 - [Beranda & Katalog Produk](https://ebookhub.my.id/): Etalase produk digital terverifikasi, filter kategori, pencarian, dan FAQ.
+- [Semua Produk Digital](https://ebookhub.my.id/produk/): Indeks lengkap seluruh halaman produk digital aktif di EbookHub.
 - [Tentang Kami](https://ebookhub.my.id/about.html): Profil EbookHub, misi marketplace, dan jenis produk digital yang didukung.
 - [Hubungi Kami](https://ebookhub.my.id/contact.html): Formulir kontak resmi dan jam operasional layanan pengguna.
 - [Kebijakan Privasi](https://ebookhub.my.id/privacy.html): Tata kelola data pribadi mengacu UU PDP No. 27/2022.
 - [Syarat & Ketentuan](https://ebookhub.my.id/terms.html): Ketentuan pembeli, penjual terverifikasi, biaya platform 5%, dan pencairan dana.
 - [Kebijakan Refund & Hak Cipta](https://ebookhub.my.id/refund.html): Prosedur pengembalian dana dan pelaporan pelanggaran hak cipta (UU No. 28/2014).
+
+## Daftar Produk Digital Aktif
+- [Template Pembukuan Penjualan dan Stok Toko Fashion](https://ebookhub.my.id/produk/template-pembukuan-penjualan-dan-stok-toko-fashion/): Rp 16.000 | Kategori: Bisnis | Penjual: Dvannshop — Template Pembukuan Penjualan dan Stok Toko Baju dan Butik (Format XLSX) • Lembar kerja siap pakai untuk…
+- [CPNS SKD MASTERY OS – Paket Premium Persiapan CPNS](https://ebookhub.my.id/produk/cpns-skd-mastery-os-paket-premium-persiapan-cpns/): Rp 9.000 | Kategori: Bisnis | Penjual: Dandi Charvann — Persiapkan seleksi CPNS dengan lebih terstruktur melalui paket belajar digital lengkap, meliputi: Simulator…
+- [AI Business OS Template Notion Khusus UMKM Panduan Riset Produk Konten & Strategi Promo Lengkap](https://ebookhub.my.id/produk/ai-business-os-template-notion-khusus-umkm-panduan-riset/): Rp 9.000 | Kategori: Bisnis | Penjual: Dvannshop — SERING BINGUNG BIKIN DESKRIPSI PRODUK, KEHABISAN IDE KONTEN, ATAU LAMA BALAS CHAT PEMBELI? Kini pekerjaan…
+- [Paket Lengkap Worksheet Belajar Anak Muslim: Seru, Edukatif & Siap Cetak](https://ebookhub.my.id/produk/paket-lengkap-worksheet-belajar-anak-muslim-seru-edukatif/): Rp 6.000 | Kategori: Worksheet | Penjual: Dandi Charvann — Kumpulan lembar aktivitas cetak (printable) interaktif untuk menemani si kecil belajar sambil bermain di…
+- [eCourse Mahir Facebook: Kuasai Algoritma, Jangkauan Organik & Cuan Maksimal](https://ebookhub.my.id/produk/ecourse-mahir-facebook-kuasai-algoritma-jangkauan-organik/): Rp 5.000 | Kategori: E-Course | Penjual: Dandi Charvann — Panduan lengkap langkah demi langkah memaksimalkan potensi Facebook dari nol hingga mahir. Pelajari strategi…
+- [Blueprint Ternak YouTube AI Tanpa Muka](https://ebookhub.my.id/produk/blueprint-ternak-youtube-ai-tanpa-muka/): Rp 5.000 | Kategori: Programming & AI | Penjual: Dandi Charvann — Panduan praktis membangun dan memonetisasi channel YouTube tanpa perlu tampil di depan kamera maupun…
+- [100.000+ Worksheet Anak Seru: Belajar & Bermain Tanpa Bosan](https://ebookhub.my.id/produk/100-000-worksheet-anak-seru-belajar-dan-bermain-tanpa-bosan/): Rp 12.000 | Kategori: Worksheet | Penjual: Dvannshop — Paket lengkap 100.000+ worksheet anak yang dirancang untuk menemani proses belajar si kecil di rumah maupun…
+- [2000 Repository Github Open source](https://ebookhub.my.id/produk/2000-repository-github-open-source/): Rp 7.000 | Kategori: Programming & AI | Penjual: Dvannshop — KATALOG DATABASE 2.000 REPOSITORY OPEN SOURCE — REFERENSI PROYEK CODING & DEVELOPER Hemat waktu riset dan…
+- [Template Pembukuan Keuangan UMKM](https://ebookhub.my.id/produk/template-pembukuan-keuangan-umkm/): Rp 10.000 | Kategori: Template Desain | Penjual: Dvannshop — Template Pembukuan Keuangan UMKM All-in-One (10 Sheet Otomatis) membantu pemilik usaha online, toko retail,…
+- [1000 Soal Berhitung PAUD TK Bergambar 200 Aktivitas Anak](https://ebookhub.my.id/produk/1000-soal-berhitung-paud-tk-bergambar-200-aktivitas-anak/): Rp 5.000 | Kategori: Worksheet | Penjual: Dvannshop — LEMBAR SOAL BERHITUNG PAUD & TK — 1.000 SOAL BERGAMBAR (FILE PDF SIAP CETAK) Bantu anak usia PAUD dan TK…
+
+## Optional
+- [Sitemap XML](https://ebookhub.my.id/sitemap.xml): Daftar lengkap URL halaman utama dan seluruh produk aktif.
+- [Robots.txt](https://ebookhub.my.id/robots.txt): Kebijakan akses crawler mesin pencari dan AI.

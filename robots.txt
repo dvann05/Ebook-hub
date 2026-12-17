@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
+Allow: /produk/
+Allow: /llms.txt
 Disallow: /cdn-cgi/
 
 Sitemap: https://ebookhub.my.id/sitemap.xml

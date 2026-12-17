@@ -1,23 +1,25 @@
-name: Generate Ebook Pages
+name: Sync Product Pages, Sitemap & llms.txt
 
 on:
+  schedule:
+    - cron: "0 */6 * * *"
   push:
     branches:
       - main
     paths:
-      - "assets/js/data.js"
+      - "scripts/generate-ebooks.js"
   workflow_dispatch:
 
 concurrency:
   group: auto-commit-main
   cancel-in-progress: false
 
-jobs:
-  generate:
-    runs-on: ubuntu-latest
+permissions:
+  contents: write
 
-    permissions:
-      contents: write
+jobs:
+  sync-seo:
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
@@ -31,12 +33,11 @@ jobs:
         with:
           node-version: 24
 
-      - name: Generate Ebook Pages
+      - name: Generate Product Pages, Sitemap, and llms.txt
         run: node scripts/generate-ebooks.js
-      - name: Generate RSS Feed
-        run: node scripts/generate-rss.js
 
-      - name: Commit Generated Files
+      - name: Commit Generated SEO Files
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: "Auto generate ebook pages"
+          commit_message: "chore(seo): auto-sync static product pages, sitemap.xml, and llms.txt"
+          file_pattern: "produk sitemap.xml llms.txt"

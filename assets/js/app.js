@@ -1452,6 +1452,13 @@
         window.addEventListener("ebookhub:wishlistchange", renderCatalog);
         tryOpenSeoDeepLink();
 
+        // Auto-open Cart/Checkout Drawer saat datang dari tombol "Beli Sekarang" di halaman produk statis
+        const initialQs = new URLSearchParams(window.location.search);
+        if (initialQs.get("checkout") === "1") {
+            openCartDrawer();
+            try { window.history.replaceState({}, "", "/"); } catch (_) {}
+        }
+
         // FAQ Accordion & Category Filter
         const faqItems = Array.from(document.querySelectorAll(".faq-item"));
         const setFaqOpen = (targetItem, shouldOpen) => {
