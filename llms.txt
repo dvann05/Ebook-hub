@@ -12,7 +12,7 @@
 - **Biaya platform & pencairan penjual:** Biaya layanan 5% per transaksi lunas (penjual menerima bersih 95%); minimal penarikan saldo Rp 25.000 ke rekening bank atau e-wallet terdaftar
 - **Garansi & pelaporan kendala:** Tautan rusak atau file tidak sesuai deskripsi dapat dilaporkan maksimal 3x24 jam sejak pembayaran lunas sesuai Kebijakan Refund & Hak Cipta
 - **Layanan pengguna:** support.ebookhub@gmail.com (Senin - Sabtu, 08.00 - 21.00 WIB)
-- **Pembaruan katalog:** 2026-12-18 (10 produk aktif)
+- **Pembaruan katalog:** 2026-12-19 (10 produk aktif)
 
 ## Halaman Utama
 - [Beranda & Katalog Produk](https://ebookhub.my.id/): Etalase produk digital terverifikasi, filter kategori, pencarian, dan FAQ.
