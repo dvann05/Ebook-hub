@@ -2505,9 +2505,22 @@ async function createApiQrisInvoice({ productIds, couponCode, redirectUrl }) {
         }
     );
 
-    if (error) throw error;
+    if (error) {
+        let message = error.message || "Gagal membuat invoice APIQris.";
+        try {
+            if (error.context && typeof error.context.json === "function") {
+                const body = await error.context.json();
+                if (body?.error) message = body.error;
+            }
+        } catch {}
+        throw new Error(message);
+    }
 
-    await fetchUserOrders(currentUserState.id);
+    if (data?.error) throw new Error(data.error);
+    if (!data?.payment_url) {
+        throw new Error("Invoice berhasil diproses, tetapi URL pembayaran tidak ditemukan.");
+    }
+
     return data;
 }
 
