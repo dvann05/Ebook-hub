@@ -2476,6 +2476,7 @@
         openAccountModal,
         openReviewModal,
         createMidtransTransaction,
+        createApiQrisInvoice,
         resumeMidtransPayment,
         getOrders,
         getWishlistIds,
@@ -2490,3 +2491,25 @@
         renderSellerAvatarHtml
     };
 })();
+
+// APIQRIS INTEGRATION
+async function createApiQrisInvoice({ productIds, couponCode, redirectUrl }) {
+    const { data, error } = await window.sb.functions.invoke(
+        "create-apiqris-invoice",
+        {
+            body: {
+                product_ids: productIds,
+                coupon_code: couponCode || null,
+                redirect_url: redirectUrl
+            }
+        }
+    );
+
+    if (error) throw error;
+
+    await fetchUserOrders(currentUserState.id);
+    return data;
+}
+
+window.EbookHubAuth.createApiQrisInvoice = createApiQrisInvoice;
+// END APIQRIS INTEGRATION

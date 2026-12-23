@@ -871,7 +871,9 @@
             }
         }
         const afterDiscount = Math.max(0, subtotal - discountAmount);
-        const serviceFee = afterDiscount > 0 && typeof calculateMidtransFee === "function"
+        const serviceFee = state.paymentMethod !== "APIQris"
+            && afterDiscount > 0
+            && typeof calculateMidtransFee === "function"
             ? calculateMidtransFee(afterDiscount, state.paymentMethod)
             : 0;
         const grandTotal = afterDiscount + serviceFee;
@@ -984,11 +986,24 @@
 
         try {
             const productIds = cart.map(item => item.id);
-            const tx = await window.EbookHubAuth.createMidtransTransaction({
-                productIds,
-                paymentMethod: state.paymentMethod,
-                couponCode: state.appliedCoupon?.code || ""
-            });
+
+            if (btn) {
+                btn.textContent = state.paymentMethod === "APIQris"
+                    ? "Menghubungkan ke APIQris..."
+                    : "Menghubungkan ke Midtrans...";
+            }
+
+            const tx = state.paymentMethod === "APIQris"
+                ? await window.EbookHubAuth.createApiQrisInvoice({
+                    productIds,
+                    couponCode: state.appliedCoupon?.code || "",
+                    redirectUrl: window.location.origin + "/?payment=return"
+                })
+                : await window.EbookHubAuth.createMidtransTransaction({
+                    productIds,
+                    paymentMethod: state.paymentMethod,
+                    couponCode: state.appliedCoupon?.code || ""
+                });
 
             saveCart([]);
             state.appliedCoupon = null;
@@ -997,6 +1012,12 @@
             if (couponInput) couponInput.value = "";
             if (couponStatus) couponStatus.textContent = "";
             closeCartDrawer();
+
+            if (tx.payment_url) {
+                window.EbookHubAuth.showToast("Membuka pembayaran APIQris...", "info");
+                window.location.assign(tx.payment_url);
+                return;
+            }
 
             if (tx.free_checkout || tx.status === "paid") {
                 if (typeof window.fetchProductsFromSupabase === "function") {
