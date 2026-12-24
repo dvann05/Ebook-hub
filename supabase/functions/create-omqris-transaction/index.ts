@@ -23,6 +23,15 @@ async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 Deno.serve(async (req: Request) => {
+  if (req.method === "GET") {
+    return reply(req, {
+      ok: true,
+      provider: "OmQris",
+      api_key_configured: Boolean(Deno.env.get("OMQRIS_API_KEY")),
+      api_secret_configured: Boolean(Deno.env.get("OMQRIS_API_SECRET")),
+      service_role_configured: Boolean(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")),
+    });
+  }
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   if (req.method !== "POST") return reply(req, { error: "Method not allowed." }, 405);
   try {
