@@ -66,12 +66,19 @@ Deno.serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const midtransServerKey = Deno.env.get("MIDTRANS_SERVER_KEY") ?? "";
-    const midtransSignatureKey = Deno.env.get("MIDTRANS_SIGNATURE_KEY") ?? midtransServerKey;
+    const midtransSignatureKey = Deno.env.get("MIDTRANS_SIGNATURE_KEY") ?? "";
     const resendApiKey = Deno.env.get("RESEND_API_KEY") ?? "";
     const fromEmail = Deno.env.get("OTP_FROM_EMAIL") ?? "EbookHub <noreply@ebookhub.my.id>";
 
-    if (!midtransServerKey || !midtransSignatureKey) {
+    if (!midtransServerKey) {
       return new Response(JSON.stringify({ error: "MIDTRANS_SERVER_KEY belum diatur." }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (!midtransSignatureKey) {
+      return new Response(JSON.stringify({ error: "MIDTRANS_SIGNATURE_KEY belum diatur. Isi dengan Signature Secret Key dari dashboard Midtrans." }), {
         status: 500,
         headers: { "Content-Type": "application/json" },
       });
@@ -297,7 +304,7 @@ Deno.serve(async (req: Request) => {
                   <div style="display:inline-block;padding:5px 12px;border-radius:999px;background:#e7f6ef;color:#0f6b4a;font-size:12px;font-weight:700;margin-bottom:12px;">Penjualan Baru</div>
                   <h1 style="font-size:20px;margin:0 0 8px;color:#1c1917;">Selamat! Produk Anda Terjual</h1>
                   <p style="font-size:14px;line-height:1.65;color:#44403c;margin:0 0 18px;">
-                    Pesanan <strong>#${escapeHtml(orderId)}</strong> dari <strong>${buyerName}</strong> telah lunas. Saldo bersih (95% setelah biaya platform 5%) otomatis ditambahkan ke <strong>Keuangan Toko</strong> Anda.
+                    Pesanan <strong>#${escapeHtml(orderId)}</strong> dari <strong>${buyerName}</strong> telah lunas. Pendapatan bersih penjualan (95% setelah biaya platform 5%) tercatat pada ringkasan Keuangan Toko EbookHub. Dana ini merupakan saldo internal platform, bukan bukti transfer otomatis ke rekening bank. Pengajuan pencairan mengikuti proses penarikan yang tersedia di dashboard penjual.
                   </p>
                   <table style="width:100%;border-collapse:collapse;font-size:13px;background:#faf8f5;border:1px solid #e5e0d5;border-radius:8px;margin-bottom:20px;">
                     ${listHtml}
