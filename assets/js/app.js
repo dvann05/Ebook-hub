@@ -981,7 +981,7 @@
         const btn = document.getElementById("checkoutBtn");
         if (btn) {
             btn.disabled = true;
-            btn.textContent = "Menghubungkan ke Midtrans...";
+            btn.textContent = state.paymentMethod === "OmQris" ? "Menghubungkan ke OmQris..." : "Menghubungkan ke Midtrans...";
         }
 
         try {
