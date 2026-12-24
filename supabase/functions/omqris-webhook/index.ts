@@ -101,7 +101,7 @@ Deno.serve(async (req: Request) => {
       const { data: changed, error: updateError } = await admin.from("orders").update({
         status: "paid",
         paid_at: payload.paid_at || new Date().toISOString(),
-      }).eq("id", orderId).eq("status", "pending").select("id");
+      }).eq("id", orderId).in("status", ["pending", "expired"]).select("id");
       if (updateError) throw updateError;
       if (!changed?.length) return json({ ok: true, status: order.status, idempotent: true });
 
