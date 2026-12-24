@@ -227,6 +227,7 @@
             serviceFee: Number(row.service_fee || 0),
             couponCode: row.coupon_code || "",
             snapToken: row.snap_token || "",
+            omqrisTotalAmount: Number(row.omqris_total_amount || 0), // legacy order history only
             paidAt: row.paid_at || null,
             total: Number(row.total || 0),
             items: Array.isArray(row.items) ? row.items : []
