@@ -21,7 +21,7 @@
         search: "",
         sort: "newest",
         page: 1,
-        paymentMethod: "OmQris",
+        paymentMethod: "QRIS",
         appliedCoupon: null // { code, discount_amount, discount_type, discount_value }
     };
 
@@ -871,9 +871,7 @@
             }
         }
         const afterDiscount = Math.max(0, subtotal - discountAmount);
-        const serviceFee = state.paymentMethod !== "OmQris"
-            && afterDiscount > 0
-            && typeof calculateMidtransFee === "function"
+        const serviceFee = afterDiscount > 0 && typeof calculateMidtransFee === "function"
             ? calculateMidtransFee(afterDiscount, state.paymentMethod)
             : 0;
         const grandTotal = afterDiscount + serviceFee;
@@ -890,8 +888,8 @@
             if (discountLabelEl) discountLabelEl.textContent = `Diskon Kupon (${state.appliedCoupon?.code || ""})`;
             if (discountPriceEl) discountPriceEl.textContent = "-" + formatRupiah(discountAmount);
         }
-        if (feeLabelEl) feeLabelEl.textContent = state.paymentMethod === "OmQris" ? "Biaya QRIS OmQris" : `Biaya Layanan (${state.paymentMethod})`;
-        if (feeEl) feeEl.textContent = state.paymentMethod === "OmQris" ? "Ditampilkan saat pembayaran" : formatRupiah(serviceFee);
+        if (feeLabelEl) feeLabelEl.textContent = `Biaya Layanan Midtrans (${state.paymentMethod})`;
+        if (feeEl) feeEl.textContent = formatRupiah(serviceFee);
         if (totalEl) totalEl.textContent = formatRupiah(grandTotal);
 
         listEl.innerHTML = cart.map(item => `
@@ -981,28 +979,21 @@
         const btn = document.getElementById("checkoutBtn");
         if (btn) {
             btn.disabled = true;
-            btn.textContent = state.paymentMethod === "OmQris" ? "Menghubungkan ke OmQris..." : "Menghubungkan ke Midtrans...";
+            btn.textContent = "Menghubungkan ke Midtrans...";
         }
 
         try {
             const productIds = cart.map(item => item.id);
 
             if (btn) {
-                btn.textContent = state.paymentMethod === "OmQris"
-                    ? "Menghubungkan ke OmQris..."
-                    : "Menghubungkan ke Midtrans...";
+                btn.textContent = "Menghubungkan ke Midtrans...";
             }
 
-            const tx = state.paymentMethod === "OmQris"
-                ? await window.EbookHubAuth.createOmQrisInvoice({
-                    productIds,
-                    couponCode: state.appliedCoupon?.code || ""
-                })
-                : await window.EbookHubAuth.createMidtransTransaction({
-                    productIds,
-                    paymentMethod: state.paymentMethod,
-                    couponCode: state.appliedCoupon?.code || ""
-                });
+            const tx = await window.EbookHubAuth.createMidtransTransaction({
+                productIds,
+                paymentMethod: state.paymentMethod,
+                couponCode: state.appliedCoupon?.code || ""
+            });
 
             saveCart([]);
             state.appliedCoupon = null;
@@ -1011,12 +1002,6 @@
             if (couponInput) couponInput.value = "";
             if (couponStatus) couponStatus.textContent = "";
             closeCartDrawer();
-
-            if (tx.payment_url) {
-                window.EbookHubAuth.showToast("Membuka pembayaran OmQris...", "info");
-                window.location.assign(tx.payment_url);
-                return;
-            }
 
             if (tx.free_checkout || tx.status === "paid") {
                 if (typeof window.fetchProductsFromSupabase === "function") {
