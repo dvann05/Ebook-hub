@@ -1340,7 +1340,7 @@
                             ${stBadge}
                         </div>
                         <div style="font-size:0.82rem;color:var(--muted);margin:4px 0 8px;">
-                            ${new Date(order.date).toLocaleString("id-ID")} · Total: <strong style="color:var(--ink);">${fmt(order.total)}</strong>
+                            ${new Date(order.date).toLocaleString("id-ID")} · Total: <strong style="color:var(--ink);">${fmt(order.omqrisTotalAmount || (order.total + order.serviceFee))}</strong>
                             ${order.couponCode ? ` · Kupon <strong>${escapeHtml(order.couponCode)}</strong> (-${fmt(order.discountAmount)})` : ""}
                         </div>
                         ${st === "pending" ? `
