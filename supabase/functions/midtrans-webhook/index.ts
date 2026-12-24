@@ -66,10 +66,11 @@ Deno.serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const midtransServerKey = Deno.env.get("MIDTRANS_SERVER_KEY") ?? "";
+    const midtransSignatureKey = Deno.env.get("MIDTRANS_SIGNATURE_KEY") ?? midtransServerKey;
     const resendApiKey = Deno.env.get("RESEND_API_KEY") ?? "";
     const fromEmail = Deno.env.get("OTP_FROM_EMAIL") ?? "EbookHub <noreply@ebookhub.my.id>";
 
-    if (!midtransServerKey) {
+    if (!midtransServerKey || !midtransSignatureKey) {
       return new Response(JSON.stringify({ error: "MIDTRANS_SERVER_KEY belum diatur." }), {
         status: 500,
         headers: { "Content-Type": "application/json" },
@@ -91,7 +92,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const expectedSig = await sha512Hex(`${orderId}${statusCode}${grossAmount}${midtransServerKey}`);
+    const expectedSig = await sha512Hex(`${orderId}${statusCode}${grossAmount}${midtransSignatureKey}`);
     if (!timingSafeEqual(expectedSig.toLowerCase(), signatureKey.toLowerCase())) {
       return new Response(JSON.stringify({ error: "Invalid signature" }), {
         status: 403,
