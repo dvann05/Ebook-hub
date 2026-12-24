@@ -227,6 +227,8 @@
             serviceFee: Number(row.service_fee || 0),
             couponCode: row.coupon_code || "",
             snapToken: row.snap_token || "",
+            omqrisPaymentUrl: row.omqris_payment_url || "",
+            omqrisTotalAmount: Number(row.omqris_total_amount || 0),
             paidAt: row.paid_at || null,
             total: Number(row.total || 0),
             items: Array.isArray(row.items) ? row.items : []
@@ -421,7 +423,7 @@
             <div class="cancel-order-summary">
                 <div class="cancel-summary-top">
                     <span>Pesanan #${escapeHtml(order.id)}</span>
-                    <strong>${fmt(order.total)}</strong>
+                    <strong>${fmt(order.omqrisTotalAmount || (order.total + order.serviceFee))}</strong>
                 </div>
                 <div class="cancel-summary-meta">
                     Metode: ${escapeHtml(order.paymentMethod || "-")} · ${items.length} produk
@@ -1343,6 +1345,7 @@
                         </div>
                         ${st === "pending" ? `
                             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                                ${order.omqrisPaymentUrl ? `<a class="btn btn-primary btn-sm" href="${escapeHtml(order.omqrisPaymentUrl)}" target="_blank" rel="noopener noreferrer">Lanjutkan Pembayaran QRIS</a>` : ""}
                                 ${order.snapToken ? `<button type="button" class="btn btn-primary btn-sm" data-resume-snap="${escapeHtml(order.snapToken)}">Lanjutkan Pembayaran</button>` : ""}
                                 <button type="button" class="btn btn-secondary btn-sm" data-refresh-orders="1">Cek Status</button>
                                 <button type="button" class="btn btn-danger-soft" data-cancel-order="${escapeHtml(order.id)}">Batalkan Pesanan</button>
