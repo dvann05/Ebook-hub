@@ -46,11 +46,12 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceKey);
   const { data: orders, error } = await admin.from("orders")
     .select("id,status,total,items,coupon_code,user_email,user_name,apiqris_invoice_id,apiqris_total_amount")
-    .eq("status", "pending")
+    .in("status", ["pending", "expired"])
     .eq("payment_method", "QRIS APIQris")
     .not("apiqris_invoice_id", "is", null)
+    .gte("created_at", new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString())
     .order("created_at", { ascending: true })
-    .limit(25);
+    .limit(50);
 
   if (error) return json({ error: error.message }, 500);
 
@@ -120,7 +121,7 @@ Deno.serve(async (req: Request) => {
             apiqris_invoice_id: String(invoice.id),
             apiqris_total_amount: totalAmount,
           })
-          .eq("id", order.id).eq("status", "pending").select("id");
+          .eq("id", order.id).in("status", ["pending", "expired"]).select("id");
         if (updateError) throw updateError;
         if (!changed?.length) continue;
 
