@@ -21,7 +21,7 @@
         search: "",
         sort: "newest",
         page: 1,
-        paymentMethod: "QRIS",
+        paymentMethod: "OmQris",
         appliedCoupon: null // { code, discount_amount, discount_type, discount_value }
     };
 
