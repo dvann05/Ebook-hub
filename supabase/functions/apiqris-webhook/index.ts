@@ -152,7 +152,7 @@ Deno.serve(async (req: Request) => {
           apiqris_total_amount: totalAmount,
         })
         .eq("id", orderId)
-        .eq("status", "pending")
+        .in("status", ["pending", "expired"])
         .select("id");
 
       if (updateError) throw updateError;
