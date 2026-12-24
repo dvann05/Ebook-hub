@@ -871,7 +871,7 @@
             }
         }
         const afterDiscount = Math.max(0, subtotal - discountAmount);
-        const serviceFee = state.paymentMethod !== "APIQris"
+        const serviceFee = state.paymentMethod !== "OmQris"
             && afterDiscount > 0
             && typeof calculateMidtransFee === "function"
             ? calculateMidtransFee(afterDiscount, state.paymentMethod)
@@ -890,8 +890,8 @@
             if (discountLabelEl) discountLabelEl.textContent = `Diskon Kupon (${state.appliedCoupon?.code || ""})`;
             if (discountPriceEl) discountPriceEl.textContent = "-" + formatRupiah(discountAmount);
         }
-        if (feeLabelEl) feeLabelEl.textContent = `Biaya Layanan (${state.paymentMethod})`;
-        if (feeEl) feeEl.textContent = formatRupiah(serviceFee);
+        if (feeLabelEl) feeLabelEl.textContent = state.paymentMethod === "OmQris" ? "Biaya QRIS OmQris" : `Biaya Layanan (${state.paymentMethod})`;
+        if (feeEl) feeEl.textContent = state.paymentMethod === "OmQris" ? "Ditampilkan saat pembayaran" : formatRupiah(serviceFee);
         if (totalEl) totalEl.textContent = formatRupiah(grandTotal);
 
         listEl.innerHTML = cart.map(item => `
@@ -988,16 +988,15 @@
             const productIds = cart.map(item => item.id);
 
             if (btn) {
-                btn.textContent = state.paymentMethod === "APIQris"
-                    ? "Menghubungkan ke APIQris..."
+                btn.textContent = state.paymentMethod === "OmQris"
+                    ? "Menghubungkan ke OmQris..."
                     : "Menghubungkan ke Midtrans...";
             }
 
-            const tx = state.paymentMethod === "APIQris"
-                ? await window.EbookHubAuth.createApiQrisInvoice({
+            const tx = state.paymentMethod === "OmQris"
+                ? await window.EbookHubAuth.createOmQrisInvoice({
                     productIds,
-                    couponCode: state.appliedCoupon?.code || "",
-                    redirectUrl: window.location.origin + "/?payment=return"
+                    couponCode: state.appliedCoupon?.code || ""
                 })
                 : await window.EbookHubAuth.createMidtransTransaction({
                     productIds,
@@ -1014,7 +1013,7 @@
             closeCartDrawer();
 
             if (tx.payment_url) {
-                window.EbookHubAuth.showToast("Membuka pembayaran APIQris...", "info");
+                window.EbookHubAuth.showToast("Membuka pembayaran OmQris...", "info");
                 window.location.assign(tx.payment_url);
                 return;
             }
