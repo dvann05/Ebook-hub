@@ -2476,7 +2476,6 @@
         openAccountModal,
         openReviewModal,
         createMidtransTransaction,
-        createApiQrisInvoice,
         resumeMidtransPayment,
         getOrders,
         getWishlistIds,
@@ -2492,21 +2491,19 @@
     };
 })();
 
-// APIQRIS INTEGRATION
-async function createApiQrisInvoice({ productIds, couponCode, redirectUrl }) {
-    const { data, error } = await window.sb.functions.invoke(
-        "create-apiqris-invoice",
-        {
-            body: {
-                product_ids: productIds,
-                coupon_code: couponCode || null,
-                redirect_url: redirectUrl
-            }
+// OmQris QRIS integration
+async function createOmQrisInvoice({ productIds, couponCode }) {
+    if (!window.sb || !window.EbookHubAuth?.getCurrentUser()) {
+        throw new Error("Anda harus masuk akun terlebih dahulu.");
+    }
+    const { data, error } = await window.sb.functions.invoke("create-omqris-transaction", {
+        body: {
+            product_ids: productIds,
+            coupon_code: couponCode || ""
         }
-    );
-
+    });
     if (error) {
-        let message = error.message || "Gagal membuat invoice APIQris.";
+        let message = error.message || "Gagal membuat invoice OmQris.";
         try {
             if (error.context && typeof error.context.json === "function") {
                 const body = await error.context.json();
@@ -2515,14 +2512,8 @@ async function createApiQrisInvoice({ productIds, couponCode, redirectUrl }) {
         } catch {}
         throw new Error(message);
     }
-
     if (data?.error) throw new Error(data.error);
-    if (!data?.payment_url) {
-        throw new Error("Invoice berhasil diproses, tetapi URL pembayaran tidak ditemukan.");
-    }
-
+    if (!data?.payment_url) throw new Error("Invoice OmQris berhasil dibuat, tetapi tautan pembayaran tidak ditemukan.");
     return data;
 }
-
-window.EbookHubAuth.createApiQrisInvoice = createApiQrisInvoice;
-// END APIQRIS INTEGRATION
+window.EbookHubAuth.createOmQrisInvoice = createOmQrisInvoice;
